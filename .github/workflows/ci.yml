@@ -1,10 +1,14 @@
 name: CI
 
-# Backend CI via the shared reusable workflow: clippy (-D warnings), unit tests,
-# and the RLS integration tier against a Postgres service. file0 connects as the
-# NOSUPERUSER `file0_app` role (RLS enforced); db/init/01-app-role.sql creates it.
-# cargo-deny enforces deny.toml's licence allow-list. (No web/ yet; a web job is
-# added with the SPA.)
+# A `changes` job detects which parts of the tree a PR/push touched, so the heavy
+# backend tier doesn't run for a web-only change and vice versa.
+#
+# backend: clippy (-D warnings), unit tests, and the RLS integration tier against a
+# Postgres service — file0 connects as the NOSUPERUSER `file0_app` role (RLS
+# enforced); db/init/01-app-role.sql creates it; cargo-deny enforces the licence
+# allow-list.
+#
+# web: the SPA build (`pnpm build` = typecheck + vite) via web-ci.
 
 on:
   push:
@@ -14,14 +18,38 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      rust: ${{ steps.filter.outputs.rust }}
+      web: ${{ steps.filter.outputs.web }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            rust:
+              - '**/Cargo.toml'
+              - '**/Cargo.lock'
+              - 'crates/**'
+              - 'db/**'
+              - 'deny.toml'
+              - '.github/workflows/ci.yml'
+            web:
+              - 'web/**'
+              - '.github/workflows/ci.yml'
+
   backend:
-    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    needs: changes
+    if: needs.changes.outputs.rust == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
     uses: forkable-co/0-common-actions/.github/workflows/rust-ci.yml@main
     with:
       db_user: file0
@@ -31,3 +59,10 @@ jobs:
       role_setup_sql: "db/init/01-app-role.sql"
       integration: true
       license_config: deny.toml
+
+  web:
+    needs: changes
+    if: needs.changes.outputs.web == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.draft == false)
+    uses: forkable-co/0-common-actions/.github/workflows/web-ci.yml@main
+    with:
+      build_script: build

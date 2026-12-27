@@ -1,0 +1,89 @@
+/* file0 brand layer — the care0 product family, a sibling to word0, grid0 and
+ * pdf0: the shared Archivo / IBM Plex Sans / IBM Plex Mono type system and the
+ * cool blue-grey chrome, with file0's own signature — an indigo (the calm,
+ * organising colour of a shared store) in place of word0's azure, grid0's green
+ * and pdf0's red. It overrides only the BRAND group of the @forkable-co/tokens
+ * contract, so the substrate stays in sync with upstream. Imported after
+ * @forkable-co/tokens/tokens.css and before @forkable-co/ui/ui.css and app.css.
+ * Dark is declared twice (OS-preference and explicit data-theme) — keep identical.
+ */
+
+:root {
+  /* Type system (care0 family) — shared across the suite. */
+  --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, "SF Mono", Menlo,
+    Consolas, "Liberation Mono", monospace;
+  --font-display: "Archivo", var(--font-sans);
+
+  /* Brand — file0's indigo: deep enough to keep white text AA on the light
+     chrome, distinct from the suite's other apps. */
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+  --accent-weak: #eef2ff;
+  --accent-ink: #4338ca;
+  --on-accent: #ffffff;
+  --ring: rgba(79, 70, 229, 0.3);
+
+  /* Cool, blue-grey chrome — shared with word0/grid0/pdf0 so the suite reads as
+     one product; the accent is what sets file0 apart. */
+  --bg: #eef3f8;
+  --surface: #ffffff;
+  --surface-2: #f6f9fc;
+  --surface-3: #e9f1fa;
+  --ink: #0f1f2e;
+  --muted: #566879;
+  --faint: #8295a6;
+  --line: #d9e2ec;
+  --line-strong: #c4d1de;
+
+  --shadow-xs: 0 1px 1px rgba(15, 30, 50, 0.05);
+  --shadow-sm: 0 1px 2px rgba(15, 30, 50, 0.06), 0 2px 6px rgba(15, 30, 50, 0.05);
+  --shadow-md: 0 8px 24px rgba(15, 30, 50, 0.12), 0 1px 3px rgba(15, 30, 50, 0.07);
+  --shadow-lg: 0 18px 48px rgba(15, 30, 50, 0.18), 0 2px 10px rgba(15, 30, 50, 0.09);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --accent: #818cf8;
+    --accent-hover: #a5b4fc;
+    --accent-weak: rgba(129, 140, 248, 0.14);
+    --accent-ink: #c7d2fe;
+    --on-accent: #1e1b4b;
+    --ring: rgba(129, 140, 248, 0.34);
+    --bg: #0b121b;
+    --surface: #121d29;
+    --surface-2: #0f1925;
+    --surface-3: #1a2836;
+    --ink: #e4edf6;
+    --muted: #8396a6;
+    --faint: #5c6c7c;
+    --line: #22303f;
+    --line-strong: #31424f;
+    --shadow-xs: 0 1px 1px rgba(0, 0, 0, 0.3);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.3);
+    --shadow-md: 0 8px 26px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.4);
+    --shadow-lg: 0 18px 50px rgba(0, 0, 0, 0.6), 0 2px 10px rgba(0, 0, 0, 0.45);
+  }
+}
+[data-theme="dark"] {
+  --accent: #818cf8;
+  --accent-hover: #a5b4fc;
+  --accent-weak: rgba(129, 140, 248, 0.14);
+  --accent-ink: #c7d2fe;
+  --on-accent: #1e1b4b;
+  --ring: rgba(129, 140, 248, 0.34);
+  --bg: #0b121b;
+  --surface: #121d29;
+  --surface-2: #0f1925;
+  --surface-3: #1a2836;
+  --ink: #e4edf6;
+  --muted: #8396a6;
+  --faint: #5c6c7c;
+  --line: #22303f;
+  --line-strong: #31424f;
+  --shadow-xs: 0 1px 1px rgba(0, 0, 0, 0.3);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 8px 26px rgba(0, 0, 0, 0.5), 0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 18px 50px rgba(0, 0, 0, 0.6), 0 2px 10px rgba(0, 0, 0, 0.45);
+}

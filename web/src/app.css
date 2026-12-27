@@ -1,0 +1,188 @@
+/* file0 app chrome. The shared @forkable-co/ui primitives bring their own styles;
+ * this is only the layout around them, built on the @forkable-co/tokens variables
+ * (so light/dark and brand follow the token contract). */
+
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+}
+
+.shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+.main {
+  flex: 1;
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 24px 20px 64px;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+.toolbar .spacer {
+  flex: 1;
+}
+
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 14px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.crumbs button {
+  background: none;
+  border: 0;
+  color: var(--accent-ink);
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 6px;
+  font: inherit;
+}
+.crumbs button:hover {
+  background: var(--surface-3);
+}
+.crumbs .sep {
+  color: var(--faint);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+  border-top: 1px solid var(--line);
+  cursor: default;
+}
+.row:first-child {
+  border-top: 0;
+}
+.row:hover {
+  background: var(--surface-2);
+}
+.row .glyph {
+  width: 22px;
+  text-align: center;
+  color: var(--accent-ink);
+}
+.row .name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row.clickable .name {
+  cursor: pointer;
+  color: var(--accent-ink);
+}
+.row .meta {
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.row .actions {
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+}
+.row:hover .actions {
+  opacity: 1;
+}
+
+.empty {
+  padding: 40px 14px;
+  text-align: center;
+  color: var(--muted);
+}
+
+/* Centred sign-in card. */
+.auth-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100%;
+  padding: 24px;
+}
+.auth-card {
+  width: 100%;
+  max-width: 380px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 28px;
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.auth-card h1 {
+  font-family: var(--font-display);
+  font-size: 26px;
+  margin: 0;
+}
+.auth-card .muted {
+  color: var(--muted);
+  margin: 0 0 4px;
+}
+.auth-card .err {
+  color: #c0392b;
+  font-size: 13px;
+}
+.auth-card .switch {
+  background: none;
+  border: 0;
+  color: var(--accent-ink);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  padding: 0;
+}
+.dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.row a.name {
+  color: var(--accent-ink);
+  text-decoration: none;
+}
+.row a.name:hover {
+  text-decoration: underline;
+}
+.err {
+  color: #c0392b;
+  font-size: 13px;
+  margin-bottom: 12px;
+}
