@@ -5,6 +5,12 @@
 export type Principal = { user_id: string; tenant_id: string };
 export type Folder = { id: string; name: string; parent: string | null; created_at: string };
 export type Document = { id: string; title: string; created_at: string };
+export type Member = { user_id: string; email: string; display_name: string };
+export type Grant = { user_id: string; relation: string };
+
+/** The two shareable object kinds; maps to the `/v1/documents` | `/v1/folders` path. */
+export type Kind = "document" | "folder";
+const base = (kind: Kind) => (kind === "document" ? "/v1/documents" : "/v1/folders");
 
 export class ApiError extends Error {
   constructor(
@@ -71,4 +77,11 @@ export const api = {
   },
   deleteDocument: (id: string) => call<void>("DELETE", `/v1/documents/${id}`),
   downloadUrl: (id: string) => `/v1/documents/${id}`,
+
+  listMembers: () => call<Member[]>("GET", "/v1/members"),
+  listGrants: (kind: Kind, id: string) => call<Grant[]>("GET", `${base(kind)}/${id}/grants`),
+  addGrant: (kind: Kind, id: string, user_id: string, relation: string) =>
+    call<void>("POST", `${base(kind)}/${id}/grants`, { user_id, relation }),
+  removeGrant: (kind: Kind, id: string, user_id: string, relation: string) =>
+    call<void>("DELETE", `${base(kind)}/${id}/grants`, { user_id, relation }),
 };
