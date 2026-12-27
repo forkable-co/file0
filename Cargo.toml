@@ -1,0 +1,46 @@
+[workspace]
+resolver = "2"
+members = ["crates/server"]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.85"
+license = "MPL-2.0"
+repository = "https://github.com/forkable-co/file0"
+version = "0.0.0"
+
+[workspace.dependencies]
+# --- Platform substrate (forkable-co 0-libs) ------------------------------------
+# All pinned to ONE rev merged on 0-libs `main` (0-contrib core.md §9); a rev move
+# is its own PR (versioning.md). 0-libs is public, so CI resolves it with no token.
+zero-tenant = { git = "https://github.com/forkable-co/0-libs", rev = "004827c2eb9c92a21dd7043af914d40c079b126c" }
+zero-auth = { git = "https://github.com/forkable-co/0-libs", rev = "004827c2eb9c92a21dd7043af914d40c079b126c" }
+zero-authz = { git = "https://github.com/forkable-co/0-libs", rev = "004827c2eb9c92a21dd7043af914d40c079b126c" }
+zero-docstore = { git = "https://github.com/forkable-co/0-libs", rev = "004827c2eb9c92a21dd7043af914d40c079b126c" }
+zero-http = { git = "https://github.com/forkable-co/0-libs", rev = "004827c2eb9c92a21dd7043af914d40c079b126c" }
+
+# --- Third-party (versions aligned with the 0-suite) ----------------------------
+axum = "0.8"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time"] }
+sqlx = { version = "0.9", default-features = false, features = ["runtime-tokio", "postgres", "uuid", "json"] }
+uuid = { version = "1", features = ["v4", "serde"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+anyhow = "1"
+async-trait = "0.1"
+# tower-sessions 0.15 is the axum-0.8-compatible line; sessions persist in Postgres.
+tower-sessions = "0.15"
+tower-sessions-sqlx-store = { version = "0.16", features = ["postgres"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+utoipa = { version = "5", features = ["uuid"] }
+tower-http = { version = "0.6", features = ["fs"] }
+# OpenDAL backs the blob seam. Filesystem is the turnkey default; S3 can be added
+# later by enabling `services-s3`.
+opendal = { version = "0.60", default-features = false, features = ["executors-tokio", "services-fs"] }
+
+[workspace.lints.clippy]
+# Shipped code must not panic (0-contrib / rust.md §1).
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
