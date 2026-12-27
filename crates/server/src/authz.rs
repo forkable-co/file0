@@ -222,6 +222,32 @@ pub async fn revoke_user(
     Ok(())
 }
 
+/// List the direct user grants on an object as `(user_id, relation)` pairs
+/// (`subject_type = 'user'`), RLS-scoped by `tx` — for a "who has access" view.
+pub async fn list_user_grants(
+    tx: &mut Transaction<'_, Postgres>,
+    object_type: &str,
+    object_id: Uuid,
+) -> Result<Vec<(Uuid, String)>> {
+    let rows = sqlx::query(
+        "select subject_id, relation from relationships \
+         where object_type = $1 and object_id = $2 and subject_type = 'user' order by relation",
+    )
+    .bind(object_type)
+    .bind(object_id)
+    .fetch_all(&mut **tx)
+    .await?;
+    Ok(rows
+        .iter()
+        .map(|r| {
+            (
+                r.get::<Uuid, _>("subject_id"),
+                r.get::<String, _>("relation"),
+            )
+        })
+        .collect())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -16,6 +16,7 @@ use tower_sessions_sqlx_store::PostgresStore;
 
 pub mod documents;
 pub mod folders;
+pub mod members;
 
 const AUTHZ_CACHE_TTL: std::time::Duration = std::time::Duration::from_secs(5);
 
@@ -130,6 +131,13 @@ pub fn router(
         .route("/v1/folders", post(folders::create).get(folders::list))
         .route("/v1/folders/{id}", axum::routing::delete(folders::delete))
         .route(
+            "/v1/folders/{id}/grants",
+            get(folders::list_grants)
+                .post(folders::add_grant)
+                .delete(folders::remove_grant),
+        )
+        .route("/v1/members", get(members::list))
+        .route(
             "/v1/documents",
             post(documents::create).get(documents::list),
         )
@@ -139,7 +147,9 @@ pub fn router(
         )
         .route(
             "/v1/documents/{id}/grants",
-            post(documents::add_grant).delete(documents::remove_grant),
+            get(documents::list_grants)
+                .post(documents::add_grant)
+                .delete(documents::remove_grant),
         )
         .fallback(spa_fallback)
         .layer(sessions)

@@ -13,6 +13,7 @@ use zero_authz::ObjectRef;
 use crate::auth::require_user;
 use crate::authz;
 use crate::error::{AppError, Result};
+use crate::routes::documents::{GrantOut, GrantReq};
 use crate::routes::{AppState, docstore_err, engine_for_request, require_perm};
 
 #[derive(Deserialize, utoipa::ToSchema)]
@@ -146,4 +147,73 @@ pub async fn delete(
     } else {
         Err(AppError::NotFound)
     }
+}
+
+/// Who has a direct grant on a folder (needs `manage`).
+#[utoipa::path(get, path = "/v1/folders/{id}/grants", tag = "folders",
+    responses((status = 200, body = [GrantOut]), (status = 403)))]
+pub async fn list_grants(
+    State(st): State<AppState>,
+    session: Session,
+    Path(id): Path<Uuid>,
+) -> Result<Json<Vec<GrantOut>>> {
+    let user = require_user(&session).await?;
+    require_perm(&st, &user, authz::FOLDER, id, authz::MANAGE).await?;
+    let mut tx = zero_tenant::begin_tenant(&st.pool, user.tenant_id).await?;
+    let grants = authz::list_user_grants(&mut tx, authz::FOLDER, id).await?;
+    tx.commit().await?;
+    Ok(Json(
+        grants
+            .into_iter()
+            .map(|(user_id, relation)| GrantOut { user_id, relation })
+            .collect(),
+    ))
+}
+
+/// Share a folder with a user at a relation (needs `manage`). Everything under the
+/// folder inherits the grant.
+#[utoipa::path(post, path = "/v1/folders/{id}/grants", tag = "folders", request_body = GrantReq,
+    responses((status = 204), (status = 400), (status = 403)))]
+pub async fn add_grant(
+    State(st): State<AppState>,
+    session: Session,
+    Path(id): Path<Uuid>,
+    Json(req): Json<GrantReq>,
+) -> Result<axum::http::StatusCode> {
+    let user = require_user(&session).await?;
+    if !authz::GRANTABLE.contains(&req.relation.as_str()) {
+        return Err(AppError::BadRequest("unknown relation"));
+    }
+    require_perm(&st, &user, authz::FOLDER, id, authz::MANAGE).await?;
+    let mut tx = zero_tenant::begin_tenant(&st.pool, user.tenant_id).await?;
+    authz::grant_user(
+        &mut tx,
+        user.tenant_id,
+        authz::FOLDER,
+        id,
+        &req.relation,
+        req.user_id,
+    )
+    .await?;
+    tx.commit().await?;
+    st.authz.invalidate(user.tenant_id);
+    Ok(axum::http::StatusCode::NO_CONTENT)
+}
+
+/// Revoke a user's relation on a folder (needs `manage`).
+#[utoipa::path(delete, path = "/v1/folders/{id}/grants", tag = "folders", request_body = GrantReq,
+    responses((status = 204), (status = 403)))]
+pub async fn remove_grant(
+    State(st): State<AppState>,
+    session: Session,
+    Path(id): Path<Uuid>,
+    Json(req): Json<GrantReq>,
+) -> Result<axum::http::StatusCode> {
+    let user = require_user(&session).await?;
+    require_perm(&st, &user, authz::FOLDER, id, authz::MANAGE).await?;
+    let mut tx = zero_tenant::begin_tenant(&st.pool, user.tenant_id).await?;
+    authz::revoke_user(&mut tx, authz::FOLDER, id, &req.relation, req.user_id).await?;
+    tx.commit().await?;
+    st.authz.invalidate(user.tenant_id);
+    Ok(axum::http::StatusCode::NO_CONTENT)
 }
