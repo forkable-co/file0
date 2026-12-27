@@ -236,6 +236,34 @@ pub struct GrantReq {
     pub relation: String,
 }
 
+#[derive(serde::Serialize, utoipa::ToSchema)]
+pub struct GrantOut {
+    pub user_id: Uuid,
+    pub relation: String,
+}
+
+/// Who has a direct grant on a document (needs `manage`) — the "who has access"
+/// view. Inherited access (via a folder) is not listed here.
+#[utoipa::path(get, path = "/v1/documents/{id}/grants", tag = "documents",
+    responses((status = 200, body = [GrantOut]), (status = 403)))]
+pub async fn list_grants(
+    State(st): State<AppState>,
+    session: Session,
+    Path(id): Path<Uuid>,
+) -> Result<Json<Vec<GrantOut>>> {
+    let user = require_user(&session).await?;
+    require_perm(&st, &user, authz::DOCUMENT, id, authz::MANAGE).await?;
+    let mut tx = zero_tenant::begin_tenant(&st.pool, user.tenant_id).await?;
+    let grants = authz::list_user_grants(&mut tx, authz::DOCUMENT, id).await?;
+    tx.commit().await?;
+    Ok(Json(
+        grants
+            .into_iter()
+            .map(|(user_id, relation)| GrantOut { user_id, relation })
+            .collect(),
+    ))
+}
+
 /// Share a document with a user at a relation (needs `manage`).
 #[utoipa::path(post, path = "/v1/documents/{id}/grants", tag = "documents", request_body = GrantReq,
     responses((status = 204), (status = 400), (status = 403)))]
