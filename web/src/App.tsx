@@ -15,15 +15,16 @@ import {
 import { ActionIcon } from "@forkable-co/ui/icons";
 import { api, ApiError, type Document, type Folder, type Kind, type Principal } from "./api";
 import { ShareDialog } from "./ShareDialog";
+import { t, LocalePicker } from "./i18n";
 
 const APPS = [{ key: "file0", name: "file0", href: "/app/" }];
 
 function message(e: unknown): string {
   if (e instanceof ApiError) {
-    if (e.status === 403) return "You don't have permission to do that.";
-    if (e.status === 401) return "Please sign in again.";
+    if (e.status === 403) return t("You don't have permission to do that.");
+    if (e.status === 401) return t("Please sign in again.");
   }
-  return e instanceof Error ? e.message : "Something went wrong";
+  return e instanceof Error ? e.message : t("Something went wrong");
 }
 
 export default function App() {
@@ -38,7 +39,7 @@ export default function App() {
   if (me === undefined) {
     return (
       <div className="auth-wrap">
-        <Spinner label="Loading" />
+        <Spinner label={t("Loading")} />
       </div>
     );
   }
@@ -86,11 +87,11 @@ function AuthScreen({ onAuthed }: { onAuthed: (p: Principal, email: string) => v
             });
       onAuthed(p, email.trim());
     } catch (e) {
-      if (e instanceof ApiError && e.status === 401) setErr("Wrong email or password.");
+      if (e instanceof ApiError && e.status === 401) setErr(t("Wrong email or password."));
       else if (e instanceof ApiError && e.status === 409)
-        setErr("That email is already registered.");
+        setErr(t("That email is already registered."));
       else if (e instanceof ApiError && e.status === 429)
-        setErr("Too many attempts — please wait and try again.");
+        setErr(t("Too many attempts — please wait and try again."));
       else setErr(message(e));
     } finally {
       setBusy(false);
@@ -103,10 +104,10 @@ function AuthScreen({ onAuthed }: { onAuthed: (p: Principal, email: string) => v
         <h1>file0</h1>
         <p className="muted">
           {mode === "login"
-            ? "Sign in to your document store."
-            : "Create your organisation's document store."}
+            ? t("Sign in to your document store.")
+            : t("Create your organisation's document store.")}
         </p>
-        <Field label="Email">
+        <Field label={t("Email")}>
           {(p) => (
             <TextField
               {...p}
@@ -118,18 +119,18 @@ function AuthScreen({ onAuthed }: { onAuthed: (p: Principal, email: string) => v
           )}
         </Field>
         {mode === "signup" && (
-          <Field label="Your name">
+          <Field label={t("Your name")}>
             {(p) => (
               <TextField {...p} value={name} onChange={(e) => setName(e.target.value)} />
             )}
           </Field>
         )}
         {mode === "signup" && (
-          <Field label="Organisation">
+          <Field label={t("Organisation")}>
             {(p) => <TextField {...p} value={org} onChange={(e) => setOrg(e.target.value)} />}
           </Field>
         )}
-        <Field label="Password">
+        <Field label={t("Password")}>
           {(p) => (
             <TextField
               {...p}
@@ -142,7 +143,7 @@ function AuthScreen({ onAuthed }: { onAuthed: (p: Principal, email: string) => v
         </Field>
         {err && <div className="err">{err}</div>}
         <Button variant="primary" loading={busy} onClick={() => void submit()}>
-          {mode === "login" ? "Sign in" : "Create store"}
+          {mode === "login" ? t("Sign in") : t("Create store")}
         </Button>
         <Button
           variant="link"
@@ -153,8 +154,8 @@ function AuthScreen({ onAuthed }: { onAuthed: (p: Principal, email: string) => v
           }}
         >
           {mode === "login"
-            ? "New here? Create an organisation"
-            : "Have an account? Sign in"}
+            ? t("New here? Create an organisation")
+            : t("Have an account? Sign in")}
         </Button>
       </Card>
     </div>
@@ -164,7 +165,7 @@ function AuthScreen({ onAuthed }: { onAuthed: (p: Principal, email: string) => v
 type Crumb = { id: string | null; name: string };
 
 function Browser({ email, onSignOut }: { email: string; onSignOut: () => void }) {
-  const [trail, setTrail] = useState<Crumb[]>([{ id: null, name: "Home" }]);
+  const [trail, setTrail] = useState<Crumb[]>([{ id: null, name: t("Home") }]);
   const cur = trail[trail.length - 1].id;
   const [folders, setFolders] = useState<Folder[]>([]);
   const [docs, setDocs] = useState<Document[]>([]);
@@ -219,7 +220,12 @@ function Browser({ email, onSignOut }: { email: string; onSignOut: () => void })
   };
 
   const removeFolder = async (f: Folder) => {
-    if (!window.confirm(`Delete folder "${f.name}"? Anything inside moves to Home.`)) return;
+    if (
+      !window.confirm(
+        t('Delete folder "{name}"? Anything inside moves to Home.', { name: f.name }),
+      )
+    )
+      return;
     try {
       await api.deleteFolder(f.id);
       await reload();
@@ -229,7 +235,7 @@ function Browser({ email, onSignOut }: { email: string; onSignOut: () => void })
   };
 
   const removeDoc = async (d: Document) => {
-    if (!window.confirm(`Delete "${d.title}"?`)) return;
+    if (!window.confirm(t('Delete "{title}"?', { title: d.title }))) return;
     try {
       await api.deleteDocument(d.id);
       await reload();
@@ -246,16 +252,16 @@ function Browser({ email, onSignOut }: { email: string; onSignOut: () => void })
         product="file0"
         apps={APPS}
         current="file0"
-        user={{ name: email || "Account" }}
+        user={{ name: email || t("Account") }}
         onSignOut={onSignOut}
       />
       <main className="main">
         <div className="toolbar">
           <Button variant="primary" onClick={() => setNewFolderOpen(true)}>
-            New folder
+            {t("New folder")}
           </Button>
           <Button variant="ghost" onClick={() => fileInput.current?.click()}>
-            Upload
+            {t("Upload")}
           </Button>
           <input
             ref={fileInput}
@@ -268,13 +274,14 @@ function Browser({ email, onSignOut }: { email: string; onSignOut: () => void })
             }}
           />
           <span className="spacer" />
+          <LocalePicker />
         </div>
 
         <Breadcrumb
           className="crumbs"
           items={trail.map((c, i) => ({
             label: c.name,
-            onClick: () => setTrail((t) => t.slice(0, i + 1)),
+            onClick: () => setTrail((prev) => prev.slice(0, i + 1)),
           }))}
         />
 
@@ -282,10 +289,12 @@ function Browser({ email, onSignOut }: { email: string; onSignOut: () => void })
 
         {loading ? (
           <div className="empty">
-            <Spinner label="Loading" />
+            <Spinner label={t("Loading")} />
           </div>
         ) : empty ? (
-          <div className="empty">This folder is empty. Create a folder or upload a file.</div>
+          <div className="empty">
+            {t("This folder is empty. Create a folder or upload a file.")}
+          </div>
         ) : (
           <Card padded={false}>
             <List>
@@ -294,17 +303,17 @@ function Browser({ email, onSignOut }: { email: string; onSignOut: () => void })
                   key={f.id}
                   leading={<ActionIcon name="folder" size={18} />}
                   title={f.name}
-                  onActivate={() => setTrail((t) => [...t, { id: f.id, name: f.name }])}
+                  onActivate={() => setTrail((prev) => [...prev, { id: f.id, name: f.name }])}
                   actions={
                     <>
                       <IconButton
                         icon={<ActionIcon name="share" size={16} />}
-                        label="Share folder"
+                        label={t("Share folder")}
                         onClick={() => setShare({ kind: "folder", id: f.id, name: f.name })}
                       />
                       <IconButton
                         icon={<ActionIcon name="delete" size={16} />}
-                        label="Delete folder"
+                        label={t("Delete folder")}
                         onClick={() => void removeFolder(f)}
                       />
                     </>
@@ -323,12 +332,12 @@ function Browser({ email, onSignOut }: { email: string; onSignOut: () => void })
                     <>
                       <IconButton
                         icon={<ActionIcon name="share" size={16} />}
-                        label="Share document"
+                        label={t("Share document")}
                         onClick={() => setShare({ kind: "document", id: d.id, name: d.title })}
                       />
                       <IconButton
                         icon={<ActionIcon name="delete" size={16} />}
-                        label="Delete document"
+                        label={t("Delete document")}
                         onClick={() => void removeDoc(d)}
                       />
                     </>
@@ -343,20 +352,20 @@ function Browser({ email, onSignOut }: { email: string; onSignOut: () => void })
       <Dialog
         open={newFolderOpen}
         onOpenChange={setNewFolderOpen}
-        title="New folder"
+        title={t("New folder")}
         footer={
           <>
             <Button variant="ghost" onClick={() => setNewFolderOpen(false)}>
-              Cancel
+              {t("Cancel")}
             </Button>
             <Button variant="primary" onClick={() => void createFolder()}>
-              Create
+              {t("Create")}
             </Button>
           </>
         }
       >
         <div className="dialog-body">
-          <Field label="Folder name">
+          <Field label={t("Folder name")}>
             {(p) => (
               <TextField
                 {...p}

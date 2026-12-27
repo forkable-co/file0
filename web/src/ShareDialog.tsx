@@ -2,20 +2,10 @@ import { useCallback, useEffect, useState } from "react";
 import { Button, Dialog, IconButton, List, ListRow, Select, Spinner } from "@forkable-co/ui";
 import { ActionIcon } from "@forkable-co/ui/icons";
 import { api, type Grant, type Kind, type Member } from "./api";
-
-const RELATIONS = [
-  { value: "viewer", label: "Can view" },
-  { value: "editor", label: "Can edit" },
-  { value: "owner", label: "Owner" },
-];
-const RELATION_LABEL: Record<string, string> = {
-  viewer: "Can view",
-  editor: "Can edit",
-  owner: "Owner",
-};
+import { t } from "./i18n";
 
 function message(e: unknown): string {
-  return e instanceof Error ? e.message : "Something went wrong";
+  return e instanceof Error ? e.message : t("Something went wrong");
 }
 
 export function ShareDialog({
@@ -29,6 +19,19 @@ export function ShareDialog({
   name: string;
   onClose: () => void;
 }) {
+  // Built per-render so the labels follow the active locale (a module-level
+  // constant would freeze at English, evaluated before a catalog loads).
+  const RELATIONS = [
+    { value: "viewer", label: t("Can view") },
+    { value: "editor", label: t("Can edit") },
+    { value: "owner", label: t("Owner") },
+  ];
+  const RELATION_LABEL: Record<string, string> = {
+    viewer: t("Can view"),
+    editor: t("Can edit"),
+    owner: t("Owner"),
+  };
+
   const [members, setMembers] = useState<Member[]>([]);
   const [grants, setGrants] = useState<Grant[]>([]);
   const [loading, setLoading] = useState(true);
@@ -86,7 +89,7 @@ export function ShareDialog({
   };
 
   const memberOptions = [
-    { value: "", label: "Choose a person…" },
+    { value: "", label: t("Choose a person…") },
     ...members.map((m) => ({
       value: m.user_id,
       label: m.display_name ? `${m.display_name} (${m.email})` : m.email,
@@ -99,38 +102,43 @@ export function ShareDialog({
       onOpenChange={(o) => {
         if (!o) onClose();
       }}
-      title={`Share “${name}”`}
+      title={t("Share “{name}”", { name })}
       description={
         kind === "folder"
-          ? "People you add can reach everything inside this folder."
+          ? t("People you add can reach everything inside this folder.")
           : undefined
       }
       footer={
         <Button variant="ghost" onClick={onClose}>
-          Done
+          {t("Done")}
         </Button>
       }
     >
       <div className="dialog-body">
         {err && <div className="err">{err}</div>}
         {loading ? (
-          <Spinner label="Loading" />
+          <Spinner label={t("Loading")} />
         ) : (
           <>
             <div className="share-add">
-              <Select value={pick} onChange={setPick} options={memberOptions} ariaLabel="Person" />
+              <Select
+                value={pick}
+                onChange={setPick}
+                options={memberOptions}
+                ariaLabel={t("Person")}
+              />
               <Select
                 value={relation}
                 onChange={setRelation}
                 options={RELATIONS}
-                ariaLabel="Access level"
+                ariaLabel={t("Access level")}
               />
               <Button variant="primary" loading={busy} disabled={!pick} onClick={() => void add()}>
-                Add
+                {t("Add")}
               </Button>
             </div>
             {grants.length === 0 ? (
-              <p className="muted">No one has been added yet.</p>
+              <p className="muted">{t("No one has been added yet.")}</p>
             ) : (
               <List className="share-list">
                 {grants.map((g, i) => (
@@ -141,7 +149,7 @@ export function ShareDialog({
                     actions={
                       <IconButton
                         icon={<ActionIcon name="remove" size={15} />}
-                        label="Remove access"
+                        label={t("Remove access")}
                         onClick={() => void remove(g)}
                       />
                     }
