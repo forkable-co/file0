@@ -63,6 +63,51 @@ async fn main() -> anyhow::Result<()> {
             tracing::info!("blob storage: Postgres (demo/small deployments)");
             Arc::new(PgBlobStore::new(pool.clone()))
         }
+        config::BlobConfig::S3 {
+            bucket,
+            region,
+            endpoint,
+            access_key_id,
+            secret_access_key,
+            root,
+        } => {
+            let mut b = opendal::services::S3::default().bucket(bucket);
+            if let Some(r) = region {
+                b = b.region(r);
+            }
+            if let Some(e) = endpoint {
+                b = b.endpoint(e);
+            }
+            if let (Some(k), Some(s)) = (access_key_id, secret_access_key) {
+                b = b.access_key_id(k).secret_access_key(s);
+            }
+            if let Some(p) = root {
+                b = b.root(p);
+            }
+            let op = opendal::Operator::new(b).context("building the S3 blob store")?;
+            tracing::info!("blob storage: S3 bucket {bucket}");
+            Arc::new(OpenDalBlobStore::new(op))
+        }
+        config::BlobConfig::WebDav {
+            endpoint,
+            username,
+            password,
+            root,
+        } => {
+            let mut b = opendal::services::Webdav::default().endpoint(endpoint);
+            if let Some(u) = username {
+                b = b.username(u);
+            }
+            if let Some(pw) = password {
+                b = b.password(pw);
+            }
+            if let Some(p) = root {
+                b = b.root(p);
+            }
+            let op = opendal::Operator::new(b).context("building the WebDAV blob store")?;
+            tracing::info!("blob storage: WebDAV at {endpoint}");
+            Arc::new(OpenDalBlobStore::new(op))
+        }
     };
     let docstore = DocStore::new(pool.clone(), blobs);
 
