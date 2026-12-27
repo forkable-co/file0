@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Button, Dialog, IconButton, Select, Spinner } from "@forkable-co/ui";
+import { Button, Dialog, IconButton, List, ListRow, Select, Spinner } from "@forkable-co/ui";
+import { X as RemoveIcon } from "@forkable-co/ui/icons";
 import { api, type Grant, type Kind, type Member } from "./api";
 
 const RELATIONS = [
@@ -12,12 +13,6 @@ const RELATION_LABEL: Record<string, string> = {
   editor: "Can edit",
   owner: "Owner",
 };
-
-const RemoveGlyph = () => (
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-    <path d="M18.3 5.7 12 12l6.3 6.3-1.4 1.4L10.6 13.4 6.3 17.7 4.9 16.3 11.2 10 4.9 3.7 6.3 2.3 12.6 8.6 18.9 2.3z" />
-  </svg>
-);
 
 function message(e: unknown): string {
   return e instanceof Error ? e.message : "Something went wrong";
@@ -134,23 +129,26 @@ export function ShareDialog({
                 Add
               </Button>
             </div>
-            <div className="share-list">
-              {grants.length === 0 ? (
-                <p className="muted">No one has been added yet.</p>
-              ) : (
-                grants.map((g, i) => (
-                  <div className="share-row" key={`${g.user_id}-${g.relation}-${i}`}>
-                    <span className="who">{memberName(g.user_id)}</span>
-                    <span className="rel">{RELATION_LABEL[g.relation] ?? g.relation}</span>
-                    <IconButton
-                      icon={<RemoveGlyph />}
-                      label="Remove access"
-                      onClick={() => void remove(g)}
-                    />
-                  </div>
-                ))
-              )}
-            </div>
+            {grants.length === 0 ? (
+              <p className="muted">No one has been added yet.</p>
+            ) : (
+              <List className="share-list">
+                {grants.map((g, i) => (
+                  <ListRow
+                    key={`${g.user_id}-${g.relation}-${i}`}
+                    title={memberName(g.user_id)}
+                    meta={RELATION_LABEL[g.relation] ?? g.relation}
+                    actions={
+                      <IconButton
+                        icon={<RemoveIcon size={15} />}
+                        label="Remove access"
+                        onClick={() => void remove(g)}
+                      />
+                    }
+                  />
+                ))}
+              </List>
+            )}
           </>
         )}
       </div>
