@@ -7,6 +7,12 @@ export type Folder = { id: string; name: string; parent: string | null; created_
 export type Document = { id: string; title: string; created_at: string };
 export type Member = { user_id: string; email: string; display_name: string };
 export type Grant = { user_id: string; relation: string };
+export type Version = {
+  version: number;
+  byte_len: number;
+  actor: string | null;
+  created_at: string;
+};
 
 /** The two shareable object kinds; maps to the `/v1/documents` | `/v1/folders` path. */
 export type Kind = "document" | "folder";
@@ -77,6 +83,27 @@ export const api = {
   },
   deleteDocument: (id: string) => call<void>("DELETE", `/v1/documents/${id}`),
   downloadUrl: (id: string) => `/v1/documents/${id}`,
+
+  listVersions: (id: string) => call<Version[]>("GET", `/v1/documents/${id}/versions`),
+  versionDownloadUrl: (id: string, version: number) =>
+    `/v1/documents/${id}/versions/${version}`,
+  async uploadNewVersion(id: string, file: File): Promise<{ version: number }> {
+    const res = await fetch(`/v1/documents/${id}/versions`, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: {
+        "x-filename": file.name,
+        "x-content-type": file.type || "application/octet-stream",
+      },
+      body: file,
+    });
+    if (!res.ok) {
+      throw new ApiError(res.status, (await res.text().catch(() => "")) || res.statusText);
+    }
+    return (await res.json()) as { version: number };
+  },
+  restoreVersion: (id: string, version: number) =>
+    call<{ version: number }>("POST", `/v1/documents/${id}/versions/${version}/restore`),
 
   listMembers: () => call<Member[]>("GET", "/v1/members"),
   listGrants: (kind: Kind, id: string) => call<Grant[]>("GET", `${base(kind)}/${id}/grants`),

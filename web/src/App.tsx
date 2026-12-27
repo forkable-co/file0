@@ -10,6 +10,7 @@ import {
 } from "@forkable-co/ui";
 import { api, ApiError, type Document, type Folder, type Kind, type Principal } from "./api";
 import { ShareDialog } from "./ShareDialog";
+import { VersionsDialog } from "./VersionsDialog";
 
 const APPS = [{ key: "file0", name: "file0", href: "/app/" }];
 
@@ -31,6 +32,11 @@ const TrashGlyph = () => (
 const ShareGlyph = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
     <path d="M18 16a3 3 0 0 0-2.3 1.1l-6.1-3.1a3 3 0 0 0 0-2l6.1-3.1a3 3 0 1 0-.7-1.9l-6.1 3.1a3 3 0 1 0 0 5.8l6.1 3.1A3 3 0 1 0 18 16z" />
+  </svg>
+);
+const HistoryGlyph = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M13 3a9 9 0 1 0 8.9 10.5h-2a7 7 0 1 1-1.9-6.1L15 10h6V4l-2.3 2.3A9 9 0 0 0 13 3zm-1 5v5l4 2 .8-1.3-3.3-2V8h-1.5z" />
   </svg>
 );
 
@@ -188,6 +194,7 @@ function Browser({ email, onSignOut }: { email: string; onSignOut: () => void })
   const [newFolderOpen, setNewFolderOpen] = useState(false);
   const [newName, setNewName] = useState("");
   const [share, setShare] = useState<{ kind: Kind; id: string; name: string } | null>(null);
+  const [versionsFor, setVersionsFor] = useState<{ id: string; name: string } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const reload = useCallback(async () => {
@@ -346,6 +353,11 @@ function Browser({ email, onSignOut }: { email: string; onSignOut: () => void })
                 <span className="meta">{d.created_at}</span>
                 <span className="actions">
                   <IconButton
+                    icon={<HistoryGlyph />}
+                    label="Version history"
+                    onClick={() => setVersionsFor({ id: d.id, name: d.title })}
+                  />
+                  <IconButton
                     icon={<ShareGlyph />}
                     label="Share document"
                     onClick={() => setShare({ kind: "document", id: d.id, name: d.title })}
@@ -399,6 +411,15 @@ function Browser({ email, onSignOut }: { email: string; onSignOut: () => void })
           id={share.id}
           name={share.name}
           onClose={() => setShare(null)}
+        />
+      )}
+
+      {versionsFor && (
+        <VersionsDialog
+          id={versionsFor.id}
+          name={versionsFor.name}
+          onClose={() => setVersionsFor(null)}
+          onChanged={() => void reload()}
         />
       )}
     </div>

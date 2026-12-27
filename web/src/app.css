@@ -227,3 +227,14 @@ body {
   font-family: var(--font-mono);
   font-size: 12px;
 }
+
+.share-row .ic-link {
+  color: var(--muted);
+  display: inline-flex;
+  padding: 5px;
+  border-radius: 6px;
+}
+.share-row .ic-link:hover {
+  background: var(--surface-3);
+  color: var(--accent-ink);
+}
