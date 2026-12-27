@@ -1,38 +1,27 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Breadcrumb,
   Button,
+  Card,
   Dialog,
   Field,
   IconButton,
+  List,
+  ListRow,
   Spinner,
   SuiteHeader,
   TextField,
 } from "@forkable-co/ui";
+import {
+  FileText as FileIcon,
+  Folder as FolderIcon,
+  Share2 as ShareIcon,
+  Trash2 as TrashIcon,
+} from "@forkable-co/ui/icons";
 import { api, ApiError, type Document, type Folder, type Kind, type Principal } from "./api";
 import { ShareDialog } from "./ShareDialog";
 
 const APPS = [{ key: "file0", name: "file0", href: "/app/" }];
-
-const FolderGlyph = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-    <path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z" />
-  </svg>
-);
-const FileGlyph = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm0 2 4 4h-4V4z" />
-  </svg>
-);
-const TrashGlyph = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-    <path d="M6 7h12v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V7zm3-3h6l1 2h4v2H4V6h4l1-2z" />
-  </svg>
-);
-const ShareGlyph = () => (
-  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-    <path d="M18 16a3 3 0 0 0-2.3 1.1l-6.1-3.1a3 3 0 0 0 0-2l6.1-3.1a3 3 0 1 0-.7-1.9l-6.1 3.1a3 3 0 1 0 0 5.8l6.1 3.1A3 3 0 1 0 18 16z" />
-  </svg>
-);
 
 function message(e: unknown): string {
   if (e instanceof ApiError) {
@@ -115,7 +104,7 @@ function AuthScreen({ onAuthed }: { onAuthed: (p: Principal, email: string) => v
 
   return (
     <div className="auth-wrap">
-      <div className="auth-card">
+      <Card elevated className="auth-card">
         <h1>file0</h1>
         <p className="muted">
           {mode === "login"
@@ -160,7 +149,8 @@ function AuthScreen({ onAuthed }: { onAuthed: (p: Principal, email: string) => v
         <Button variant="primary" loading={busy} onClick={() => void submit()}>
           {mode === "login" ? "Sign in" : "Create store"}
         </Button>
-        <button
+        <Button
+          variant="link"
           className="switch"
           onClick={() => {
             setMode(mode === "login" ? "signup" : "login");
@@ -170,8 +160,8 @@ function AuthScreen({ onAuthed }: { onAuthed: (p: Principal, email: string) => v
           {mode === "login"
             ? "New here? Create an organisation"
             : "Have an account? Sign in"}
-        </button>
-      </div>
+        </Button>
+      </Card>
     </div>
   );
 }
@@ -285,14 +275,13 @@ function Browser({ email, onSignOut }: { email: string; onSignOut: () => void })
           <span className="spacer" />
         </div>
 
-        <nav className="crumbs" aria-label="Breadcrumb">
-          {trail.map((c, i) => (
-            <span key={`${c.id ?? "root"}-${i}`}>
-              {i > 0 && <span className="sep">/</span>}
-              <button onClick={() => setTrail((t) => t.slice(0, i + 1))}>{c.name}</button>
-            </span>
-          ))}
-        </nav>
+        <Breadcrumb
+          className="crumbs"
+          items={trail.map((c, i) => ({
+            label: c.name,
+            onClick: () => setTrail((t) => t.slice(0, i + 1)),
+          }))}
+        />
 
         {err && <div className="err">{err}</div>}
 
@@ -303,62 +292,56 @@ function Browser({ email, onSignOut }: { email: string; onSignOut: () => void })
         ) : empty ? (
           <div className="empty">This folder is empty. Create a folder or upload a file.</div>
         ) : (
-          <div className="list">
-            {folders.map((f) => (
-              <div className="row clickable" key={f.id}>
-                <span className="glyph">
-                  <FolderGlyph />
-                </span>
-                <span
-                  className="name"
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => setTrail((t) => [...t, { id: f.id, name: f.name }])}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ")
-                      setTrail((t) => [...t, { id: f.id, name: f.name }]);
-                  }}
-                >
-                  {f.name}
-                </span>
-                <span className="actions">
-                  <IconButton
-                    icon={<ShareGlyph />}
-                    label="Share folder"
-                    onClick={() => setShare({ kind: "folder", id: f.id, name: f.name })}
-                  />
-                  <IconButton
-                    icon={<TrashGlyph />}
-                    label="Delete folder"
-                    onClick={() => void removeFolder(f)}
-                  />
-                </span>
-              </div>
-            ))}
-            {docs.map((d) => (
-              <div className="row" key={d.id}>
-                <span className="glyph">
-                  <FileGlyph />
-                </span>
-                <a className="name" href={api.downloadUrl(d.id)} download>
-                  {d.title}
-                </a>
-                <span className="meta">{d.created_at}</span>
-                <span className="actions">
-                  <IconButton
-                    icon={<ShareGlyph />}
-                    label="Share document"
-                    onClick={() => setShare({ kind: "document", id: d.id, name: d.title })}
-                  />
-                  <IconButton
-                    icon={<TrashGlyph />}
-                    label="Delete document"
-                    onClick={() => void removeDoc(d)}
-                  />
-                </span>
-              </div>
-            ))}
-          </div>
+          <Card padded={false}>
+            <List>
+              {folders.map((f) => (
+                <ListRow
+                  key={f.id}
+                  leading={<FolderIcon size={18} />}
+                  title={f.name}
+                  onActivate={() => setTrail((t) => [...t, { id: f.id, name: f.name }])}
+                  actions={
+                    <>
+                      <IconButton
+                        icon={<ShareIcon size={16} />}
+                        label="Share folder"
+                        onClick={() => setShare({ kind: "folder", id: f.id, name: f.name })}
+                      />
+                      <IconButton
+                        icon={<TrashIcon size={16} />}
+                        label="Delete folder"
+                        onClick={() => void removeFolder(f)}
+                      />
+                    </>
+                  }
+                />
+              ))}
+              {docs.map((d) => (
+                <ListRow
+                  key={d.id}
+                  leading={<FileIcon size={18} />}
+                  title={d.title}
+                  href={api.downloadUrl(d.id)}
+                  linkProps={{ download: true }}
+                  meta={d.created_at}
+                  actions={
+                    <>
+                      <IconButton
+                        icon={<ShareIcon size={16} />}
+                        label="Share document"
+                        onClick={() => setShare({ kind: "document", id: d.id, name: d.title })}
+                      />
+                      <IconButton
+                        icon={<TrashIcon size={16} />}
+                        label="Delete document"
+                        onClick={() => void removeDoc(d)}
+                      />
+                    </>
+                  }
+                />
+              ))}
+            </List>
+          </Card>
         )}
       </main>
 
