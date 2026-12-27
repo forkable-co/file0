@@ -2438,7 +2438,7 @@ dependencies = [
 [[package]]
 name = "zero-auth"
 version = "0.1.0"
-source = "git+https://github.com/forkable-co/0-libs?rev=004827c2eb9c92a21dd7043af914d40c079b126c#004827c2eb9c92a21dd7043af914d40c079b126c"
+source = "git+https://github.com/forkable-co/0-libs?rev=b21f3e287e1b7f2497eddc1f80990d68b22c58b6#b21f3e287e1b7f2497eddc1f80990d68b22c58b6"
 dependencies = [
  "argon2",
  "password-hash",
@@ -2452,7 +2452,7 @@ dependencies = [
 [[package]]
 name = "zero-authz"
 version = "0.1.0"
-source = "git+https://github.com/forkable-co/0-libs?rev=004827c2eb9c92a21dd7043af914d40c079b126c#004827c2eb9c92a21dd7043af914d40c079b126c"
+source = "git+https://github.com/forkable-co/0-libs?rev=b21f3e287e1b7f2497eddc1f80990d68b22c58b6#b21f3e287e1b7f2497eddc1f80990d68b22c58b6"
 dependencies = [
  "uuid",
 ]
@@ -2460,7 +2460,7 @@ dependencies = [
 [[package]]
 name = "zero-docstore"
 version = "0.1.0"
-source = "git+https://github.com/forkable-co/0-libs?rev=004827c2eb9c92a21dd7043af914d40c079b126c#004827c2eb9c92a21dd7043af914d40c079b126c"
+source = "git+https://github.com/forkable-co/0-libs?rev=b21f3e287e1b7f2497eddc1f80990d68b22c58b6#b21f3e287e1b7f2497eddc1f80990d68b22c58b6"
 dependencies = [
  "async-trait",
  "opendal",
@@ -2474,7 +2474,7 @@ dependencies = [
 [[package]]
 name = "zero-http"
 version = "0.1.0"
-source = "git+https://github.com/forkable-co/0-libs?rev=004827c2eb9c92a21dd7043af914d40c079b126c#004827c2eb9c92a21dd7043af914d40c079b126c"
+source = "git+https://github.com/forkable-co/0-libs?rev=b21f3e287e1b7f2497eddc1f80990d68b22c58b6#b21f3e287e1b7f2497eddc1f80990d68b22c58b6"
 dependencies = [
  "anyhow",
  "axum",
@@ -2486,7 +2486,7 @@ dependencies = [
 [[package]]
 name = "zero-tenant"
 version = "0.1.0"
-source = "git+https://github.com/forkable-co/0-libs?rev=004827c2eb9c92a21dd7043af914d40c079b126c#004827c2eb9c92a21dd7043af914d40c079b126c"
+source = "git+https://github.com/forkable-co/0-libs?rev=b21f3e287e1b7f2497eddc1f80990d68b22c58b6#b21f3e287e1b7f2497eddc1f80990d68b22c58b6"
 dependencies = [
  "sqlx",
  "uuid",

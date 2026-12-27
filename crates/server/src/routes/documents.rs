@@ -95,6 +95,8 @@ pub async fn create(
                     bytes: &body,
                     provenance: &Provenance::source(),
                     meta: &meta,
+                    actor: Some(user.user_id),
+                    retain: true,
                 },
             )
             .await
@@ -309,4 +311,167 @@ pub async fn remove_grant(
     tx.commit().await?;
     st.authz.invalidate(user.tenant_id);
     Ok(axum::http::StatusCode::NO_CONTENT)
+}
+
+#[derive(serde::Serialize, utoipa::ToSchema)]
+pub struct VersionOut {
+    pub version: i64,
+    pub byte_len: i64,
+    /// The user who wrote this version, if recorded.
+    pub actor: Option<Uuid>,
+    pub created_at: String,
+}
+
+#[derive(serde::Serialize, utoipa::ToSchema)]
+pub struct NewVersion {
+    pub version: i64,
+}
+
+/// The kept version history of a document, newest first (needs `view`).
+#[utoipa::path(get, path = "/v1/documents/{id}/versions", tag = "documents",
+    responses((status = 200, body = [VersionOut]), (status = 403)))]
+pub async fn list_versions(
+    State(st): State<AppState>,
+    session: Session,
+    Path(id): Path<Uuid>,
+) -> Result<Json<Vec<VersionOut>>> {
+    let user = require_user(&session).await?;
+    require_perm(&st, &user, authz::DOCUMENT, id, authz::VIEW).await?;
+    let versions = st
+        .docstore
+        .list_versions(user.tenant_id, id, ORIGINAL)
+        .await
+        .map_err(docstore_err)?;
+    Ok(Json(
+        versions
+            .into_iter()
+            .map(|v| VersionOut {
+                version: v.version,
+                byte_len: v.byte_len,
+                actor: v.actor,
+                created_at: v.created_at,
+            })
+            .collect(),
+    ))
+}
+
+/// Download the bytes of a specific kept version (needs `view`).
+#[utoipa::path(get, path = "/v1/documents/{id}/versions/{version}", tag = "documents",
+    responses((status = 200, description = "The version's bytes"), (status = 403), (status = 404)))]
+pub async fn read_version(
+    State(st): State<AppState>,
+    session: Session,
+    Path((id, version)): Path<(Uuid, i64)>,
+) -> Result<impl IntoResponse> {
+    let user = require_user(&session).await?;
+    require_perm(&st, &user, authz::DOCUMENT, id, authz::VIEW).await?;
+    let bytes = st
+        .docstore
+        .read_version(user.tenant_id, id, ORIGINAL, version)
+        .await
+        .map_err(docstore_err)?
+        .ok_or(AppError::NotFound)?;
+    let headers = [
+        (CONTENT_TYPE, "application/octet-stream".to_string()),
+        (
+            CONTENT_DISPOSITION,
+            format!("attachment; filename=\"version-{version}\""),
+        ),
+    ];
+    Ok((headers, bytes))
+}
+
+/// Upload a new version of a document, replacing the current bytes and keeping the
+/// previous as history (needs `edit`). Body/headers as for create.
+#[utoipa::path(post, path = "/v1/documents/{id}/versions", tag = "documents",
+    responses((status = 200, body = NewVersion), (status = 403), (status = 404), (status = 409)))]
+pub async fn new_version(
+    State(st): State<AppState>,
+    session: Session,
+    Path(id): Path<Uuid>,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Result<Json<NewVersion>> {
+    let user = require_user(&session).await?;
+    require_perm(&st, &user, authz::DOCUMENT, id, authz::EDIT).await?;
+    if body.is_empty() {
+        return Err(AppError::BadRequest("empty body"));
+    }
+    let current = st
+        .docstore
+        .head_rendition(user.tenant_id, id, ORIGINAL)
+        .await
+        .map_err(docstore_err)?
+        .ok_or(AppError::NotFound)?;
+    let filename = header(&headers, "x-filename")
+        .unwrap_or("Untitled")
+        .to_string();
+    let content_type = header(&headers, "x-content-type")
+        .unwrap_or("application/octet-stream")
+        .to_string();
+    let meta = serde_json::json!({ "filename": filename, "content_type": content_type });
+    let version = write_version(&st, &user, id, &body, &meta, current.version).await?;
+    Ok(Json(NewVersion { version }))
+}
+
+/// Restore a past version as a new current version (needs `edit`).
+#[utoipa::path(post, path = "/v1/documents/{id}/versions/{version}/restore", tag = "documents",
+    responses((status = 200, body = NewVersion), (status = 403), (status = 404), (status = 409)))]
+pub async fn restore_version(
+    State(st): State<AppState>,
+    session: Session,
+    Path((id, version)): Path<(Uuid, i64)>,
+) -> Result<Json<NewVersion>> {
+    let user = require_user(&session).await?;
+    require_perm(&st, &user, authz::DOCUMENT, id, authz::EDIT).await?;
+    let bytes = st
+        .docstore
+        .read_version(user.tenant_id, id, ORIGINAL, version)
+        .await
+        .map_err(docstore_err)?
+        .ok_or(AppError::NotFound)?;
+    let current = st
+        .docstore
+        .head_rendition(user.tenant_id, id, ORIGINAL)
+        .await
+        .map_err(docstore_err)?
+        .ok_or(AppError::NotFound)?;
+    let meta = serde_json::json!({ "restored_from": version });
+    let new = write_version(&st, &user, id, &bytes, &meta, current.version).await?;
+    Ok(Json(NewVersion { version: new }))
+}
+
+/// Write a new retained version of a document's `original` rendition, attributing
+/// it to `user`; maps an optimistic-concurrency conflict to 409.
+async fn write_version(
+    st: &AppState,
+    user: &zero_auth::CurrentUser,
+    id: Uuid,
+    bytes: &[u8],
+    meta: &serde_json::Value,
+    expected: i64,
+) -> Result<i64> {
+    let written = st
+        .docstore
+        .put_rendition(
+            user.tenant_id,
+            id,
+            RenditionWrite {
+                format: ORIGINAL,
+                bytes,
+                provenance: &Provenance::source(),
+                meta,
+                actor: Some(user.user_id),
+                retain: true,
+            },
+            expected,
+        )
+        .await
+        .map_err(docstore_err)?;
+    match written {
+        zero_docstore::Written::Ok(v) => Ok(v),
+        zero_docstore::Written::Conflict => {
+            Err(AppError::Conflict("the document changed; reload and retry"))
+        }
+    }
 }
