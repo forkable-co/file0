@@ -1,0 +1,147 @@
+//! HTTP routes.
+//!
+//! `/v1/auth/*` is session-based authentication. `/v1/folders` and
+//! `/v1/documents` are the tenant-scoped document store, each item gated by the
+//! `zero-authz` ReBAC authorizer (a document inherits from its folder).
+
+use anyhow::Context;
+use axum::Router;
+use axum::http::StatusCode;
+use axum::response::{Html, IntoResponse, Redirect};
+use axum::routing::{get, post};
+use sqlx::PgPool;
+use tower_http::services::ServeDir;
+use tower_sessions::{ExpiredDeletion, SessionManagerLayer};
+use tower_sessions_sqlx_store::PostgresStore;
+
+pub mod documents;
+pub mod folders;
+
+const AUTHZ_CACHE_TTL: std::time::Duration = std::time::Duration::from_secs(5);
+
+#[derive(Clone)]
+pub struct AppState {
+    pub pool: PgPool,
+    /// The shared content plane (0-libs `zero-docstore`): documents, renditions,
+    /// folders and their bytes. file0 adds authorization and HTTP on top.
+    pub docstore: zero_docstore::DocStore,
+    /// Short-lived per-tenant cache of built permission engines.
+    pub authz: crate::authz::AuthzCache,
+}
+
+/// Map a content-plane error onto the app error contract.
+pub(crate) fn docstore_err(e: zero_docstore::DocError) -> crate::error::AppError {
+    crate::error::AppError::Internal(anyhow::anyhow!("content store: {e}"))
+}
+
+/// Require that `user` holds `perm` on object `(typ, id)`, via the tenant's
+/// `zero-authz` engine (documents inherit from their folder). `Forbidden` otherwise.
+pub(crate) async fn require_perm(
+    st: &AppState,
+    user: &zero_auth::CurrentUser,
+    typ: &'static str,
+    id: uuid::Uuid,
+    perm: &str,
+) -> crate::error::Result<()> {
+    let mut tx = zero_tenant::begin_tenant(&st.pool, user.tenant_id).await?;
+    let engine = crate::authz::engine_for(&st.authz, &mut tx, user.tenant_id).await?;
+    tx.commit().await?;
+    if engine.check(
+        user.tenant_id,
+        user.user_id,
+        perm,
+        &zero_authz::ObjectRef::new(typ, id),
+    ) {
+        Ok(())
+    } else {
+        Err(crate::error::AppError::Forbidden)
+    }
+}
+
+/// The tenant's permission engine (cached), for filtering a list by `view`.
+pub(crate) async fn engine_for_request(
+    st: &AppState,
+    tenant: uuid::Uuid,
+) -> crate::error::Result<std::sync::Arc<crate::authz::FileEngine>> {
+    let mut tx = zero_tenant::begin_tenant(&st.pool, tenant).await?;
+    let engine = crate::authz::engine_for(&st.authz, &mut tx, tenant).await?;
+    tx.commit().await?;
+    Ok(engine)
+}
+
+/// Build the session-manager layer over a Postgres-backed store (sessions survive
+/// a restart and are shared across replicas; the table holds no tenant data).
+pub async fn session_layer(
+    pool: &PgPool,
+    secure_cookies: bool,
+) -> anyhow::Result<SessionManagerLayer<PostgresStore>> {
+    let store = PostgresStore::new(pool.clone());
+    store
+        .migrate()
+        .await
+        .context("creating the session store table")?;
+
+    let reaper = store.clone();
+    tokio::spawn(async move {
+        if let Err(e) = reaper
+            .continuously_delete_expired(tokio::time::Duration::from_secs(600))
+            .await
+        {
+            tracing::warn!("session store expiry sweep stopped: {e}");
+        }
+    });
+
+    Ok(SessionManagerLayer::new(store).with_secure(secure_cookies))
+}
+
+pub fn router(
+    pool: PgPool,
+    docstore: zero_docstore::DocStore,
+    sessions: SessionManagerLayer<PostgresStore>,
+    web_dist: &str,
+) -> Router {
+    let state = AppState {
+        pool,
+        docstore,
+        authz: crate::authz::AuthzCache::new(AUTHZ_CACHE_TTL),
+    };
+
+    // The built SPA under /app (once there is one); any /app path that is not a
+    // real asset serves index.html so the client router boots. Absent → /app 404s.
+    let index_html = std::fs::read_to_string(format!("{web_dist}/index.html")).ok();
+    let spa_fallback = move |uri: axum::http::Uri| {
+        let html = index_html.clone();
+        async move {
+            match html {
+                Some(h) if uri.path().starts_with("/app") => Html(h).into_response(),
+                _ => StatusCode::NOT_FOUND.into_response(),
+            }
+        }
+    };
+
+    Router::new()
+        .route("/health", get(|| async { "ok" }))
+        .route("/", get(|| async { Redirect::temporary("/app/") }))
+        .nest_service("/app/assets", ServeDir::new(format!("{web_dist}/assets")))
+        .route("/v1/auth/signup", post(crate::auth::signup))
+        .route("/v1/auth/login", post(crate::auth::login))
+        .route("/v1/auth/logout", post(crate::auth::logout))
+        .route("/v1/auth/me", get(crate::auth::me))
+        .route("/v1/folders", post(folders::create).get(folders::list))
+        .route("/v1/folders/{id}", axum::routing::delete(folders::delete))
+        .route(
+            "/v1/documents",
+            post(documents::create).get(documents::list),
+        )
+        .route(
+            "/v1/documents/{id}",
+            get(documents::read).delete(documents::delete),
+        )
+        .route(
+            "/v1/documents/{id}/grants",
+            post(documents::add_grant).delete(documents::remove_grant),
+        )
+        .fallback(spa_fallback)
+        .layer(sessions)
+        .with_state(state)
+}

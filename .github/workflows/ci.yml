@@ -1,0 +1,33 @@
+name: CI
+
+# Backend CI via the shared reusable workflow: clippy (-D warnings), unit tests,
+# and the RLS integration tier against a Postgres service. file0 connects as the
+# NOSUPERUSER `file0_app` role (RLS enforced); db/init/01-app-role.sql creates it.
+# cargo-deny enforces deny.toml's licence allow-list. (No web/ yet; a web job is
+# added with the SPA.)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  backend:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    uses: forkable-co/0-common-actions/.github/workflows/rust-ci.yml@main
+    with:
+      db_user: file0
+      db_password: file0
+      db_name: file0
+      database_url: "postgres://file0_app:file0_app@localhost:5432/file0"
+      role_setup_sql: "db/init/01-app-role.sql"
+      integration: true
+      license_config: deny.toml
