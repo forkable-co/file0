@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button, Dialog, IconButton, List, ListRow, Select, Spinner } from "@forkable-co/ui";
-import { X as RemoveIcon } from "@forkable-co/ui/icons";
+import { ActionIcon } from "@forkable-co/ui/icons";
 import { api, type Grant, type Kind, type Member } from "./api";
 
 const RELATIONS = [
@@ -140,7 +140,7 @@ export function ShareDialog({
                     meta={RELATION_LABEL[g.relation] ?? g.relation}
                     actions={
                       <IconButton
-                        icon={<RemoveIcon size={15} />}
+                        icon={<ActionIcon name="remove" size={15} />}
                         label="Remove access"
                         onClick={() => void remove(g)}
                       />

@@ -12,12 +12,7 @@ import {
   SuiteHeader,
   TextField,
 } from "@forkable-co/ui";
-import {
-  FileText as FileIcon,
-  Folder as FolderIcon,
-  Share2 as ShareIcon,
-  Trash2 as TrashIcon,
-} from "@forkable-co/ui/icons";
+import { ActionIcon } from "@forkable-co/ui/icons";
 import { api, ApiError, type Document, type Folder, type Kind, type Principal } from "./api";
 import { ShareDialog } from "./ShareDialog";
 
@@ -297,18 +292,18 @@ function Browser({ email, onSignOut }: { email: string; onSignOut: () => void })
               {folders.map((f) => (
                 <ListRow
                   key={f.id}
-                  leading={<FolderIcon size={18} />}
+                  leading={<ActionIcon name="folder" size={18} />}
                   title={f.name}
                   onActivate={() => setTrail((t) => [...t, { id: f.id, name: f.name }])}
                   actions={
                     <>
                       <IconButton
-                        icon={<ShareIcon size={16} />}
+                        icon={<ActionIcon name="share" size={16} />}
                         label="Share folder"
                         onClick={() => setShare({ kind: "folder", id: f.id, name: f.name })}
                       />
                       <IconButton
-                        icon={<TrashIcon size={16} />}
+                        icon={<ActionIcon name="delete" size={16} />}
                         label="Delete folder"
                         onClick={() => void removeFolder(f)}
                       />
@@ -319,7 +314,7 @@ function Browser({ email, onSignOut }: { email: string; onSignOut: () => void })
               {docs.map((d) => (
                 <ListRow
                   key={d.id}
-                  leading={<FileIcon size={18} />}
+                  leading={<ActionIcon name="file" size={18} />}
                   title={d.title}
                   href={api.downloadUrl(d.id)}
                   linkProps={{ download: true }}
@@ -327,12 +322,12 @@ function Browser({ email, onSignOut }: { email: string; onSignOut: () => void })
                   actions={
                     <>
                       <IconButton
-                        icon={<ShareIcon size={16} />}
+                        icon={<ActionIcon name="share" size={16} />}
                         label="Share document"
                         onClick={() => setShare({ kind: "document", id: d.id, name: d.title })}
                       />
                       <IconButton
-                        icon={<TrashIcon size={16} />}
+                        icon={<ActionIcon name="delete" size={16} />}
                         label="Delete document"
                         onClick={() => void removeDoc(d)}
                       />
