@@ -8,7 +8,8 @@ import {
   SuiteHeader,
   TextField,
 } from "@forkable-co/ui";
-import { api, ApiError, type Document, type Folder, type Principal } from "./api";
+import { api, ApiError, type Document, type Folder, type Kind, type Principal } from "./api";
+import { ShareDialog } from "./ShareDialog";
 
 const APPS = [{ key: "file0", name: "file0", href: "/app/" }];
 
@@ -25,6 +26,11 @@ const FileGlyph = () => (
 const TrashGlyph = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
     <path d="M6 7h12v13a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V7zm3-3h6l1 2h4v2H4V6h4l1-2z" />
+  </svg>
+);
+const ShareGlyph = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M18 16a3 3 0 0 0-2.3 1.1l-6.1-3.1a3 3 0 0 0 0-2l6.1-3.1a3 3 0 1 0-.7-1.9l-6.1 3.1a3 3 0 1 0 0 5.8l6.1 3.1A3 3 0 1 0 18 16z" />
   </svg>
 );
 
@@ -181,6 +187,7 @@ function Browser({ email, onSignOut }: { email: string; onSignOut: () => void })
   const [err, setErr] = useState<string | null>(null);
   const [newFolderOpen, setNewFolderOpen] = useState(false);
   const [newName, setNewName] = useState("");
+  const [share, setShare] = useState<{ kind: Kind; id: string; name: string } | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const reload = useCallback(async () => {
@@ -316,6 +323,11 @@ function Browser({ email, onSignOut }: { email: string; onSignOut: () => void })
                 </span>
                 <span className="actions">
                   <IconButton
+                    icon={<ShareGlyph />}
+                    label="Share folder"
+                    onClick={() => setShare({ kind: "folder", id: f.id, name: f.name })}
+                  />
+                  <IconButton
                     icon={<TrashGlyph />}
                     label="Delete folder"
                     onClick={() => void removeFolder(f)}
@@ -333,6 +345,11 @@ function Browser({ email, onSignOut }: { email: string; onSignOut: () => void })
                 </a>
                 <span className="meta">{d.created_at}</span>
                 <span className="actions">
+                  <IconButton
+                    icon={<ShareGlyph />}
+                    label="Share document"
+                    onClick={() => setShare({ kind: "document", id: d.id, name: d.title })}
+                  />
                   <IconButton
                     icon={<TrashGlyph />}
                     label="Delete document"
@@ -375,6 +392,15 @@ function Browser({ email, onSignOut }: { email: string; onSignOut: () => void })
           </Field>
         </div>
       </Dialog>
+
+      {share && (
+        <ShareDialog
+          kind={share.kind}
+          id={share.id}
+          name={share.name}
+          onClose={() => setShare(null)}
+        />
+      )}
     </div>
   );
 }
