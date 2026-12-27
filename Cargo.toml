@@ -13,11 +13,11 @@ version = "0.0.0"
 # --- Platform substrate (forkable-co 0-libs) ------------------------------------
 # All pinned to ONE rev merged on 0-libs `main` (0-contrib core.md §9); a rev move
 # is its own PR (versioning.md). 0-libs is public, so CI resolves it with no token.
-zero-tenant = { git = "https://github.com/forkable-co/0-libs", rev = "004827c2eb9c92a21dd7043af914d40c079b126c" }
-zero-auth = { git = "https://github.com/forkable-co/0-libs", rev = "004827c2eb9c92a21dd7043af914d40c079b126c" }
-zero-authz = { git = "https://github.com/forkable-co/0-libs", rev = "004827c2eb9c92a21dd7043af914d40c079b126c" }
-zero-docstore = { git = "https://github.com/forkable-co/0-libs", rev = "004827c2eb9c92a21dd7043af914d40c079b126c" }
-zero-http = { git = "https://github.com/forkable-co/0-libs", rev = "004827c2eb9c92a21dd7043af914d40c079b126c" }
+zero-tenant = { git = "https://github.com/forkable-co/0-libs", rev = "b21f3e287e1b7f2497eddc1f80990d68b22c58b6" }
+zero-auth = { git = "https://github.com/forkable-co/0-libs", rev = "b21f3e287e1b7f2497eddc1f80990d68b22c58b6" }
+zero-authz = { git = "https://github.com/forkable-co/0-libs", rev = "b21f3e287e1b7f2497eddc1f80990d68b22c58b6" }
+zero-docstore = { git = "https://github.com/forkable-co/0-libs", rev = "b21f3e287e1b7f2497eddc1f80990d68b22c58b6" }
+zero-http = { git = "https://github.com/forkable-co/0-libs", rev = "b21f3e287e1b7f2497eddc1f80990d68b22c58b6" }
 
 # --- Third-party (versions aligned with the 0-suite) ----------------------------
 axum = "0.8"

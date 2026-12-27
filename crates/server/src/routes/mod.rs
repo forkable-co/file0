@@ -151,6 +151,18 @@ pub fn router(
                 .post(documents::add_grant)
                 .delete(documents::remove_grant),
         )
+        .route(
+            "/v1/documents/{id}/versions",
+            get(documents::list_versions).post(documents::new_version),
+        )
+        .route(
+            "/v1/documents/{id}/versions/{version}",
+            get(documents::read_version),
+        )
+        .route(
+            "/v1/documents/{id}/versions/{version}/restore",
+            post(documents::restore_version),
+        )
         .fallback(spa_fallback)
         .layer(sessions)
         .with_state(state)
