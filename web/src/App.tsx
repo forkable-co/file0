@@ -36,6 +36,26 @@ const EMBEDDED = (() => {
   }
 })();
 
+// The suite shell's origin (the gateway), for posting it deep-link requests. When
+// embedded, the parent is the gateway, which set us as the iframe src — its origin
+// is the referrer. Falls back to "*" if the referrer is unavailable; the payload is
+// only a document id (not sensitive) and the shell validates the sender's origin.
+const SHELL_ORIGIN = (() => {
+  try {
+    return document.referrer ? new URL(document.referrer).origin : "*";
+  } catch {
+    return "*";
+  }
+})();
+
+// A PDF opens in the suite's PDF app (pdf0), not the browser, when file0 runs inside
+// the shell. We ask the shell to switch the active app and deep-link to this
+// document; standalone file0 (no shell) keeps the plain download.
+const isPdf = (d: Document) => /\.pdf$/i.test(d.title);
+function openInPdf0(id: string) {
+  window.parent.postMessage({ type: "suite:open", app: "pdf0", open: id }, SHELL_ORIGIN);
+}
+
 function message(e: unknown): string {
   if (e instanceof ApiError) {
     if (e.status === 403) return t("You don't have permission to do that.");
@@ -344,13 +364,18 @@ function Browser({ email, onSignOut }: { email: string; onSignOut: () => void })
                   }
                 />
               ))}
-              {docs.map((d) => (
+              {docs.map((d) => {
+                // In the shell, a PDF opens in pdf0; otherwise download in place.
+                const openInApp = EMBEDDED && isPdf(d);
+                const rowNav = openInApp
+                  ? { onActivate: () => openInPdf0(d.id) }
+                  : { href: api.downloadUrl(d.id), linkProps: { download: true } };
+                return (
                 <ListRow
                   key={d.id}
                   leading={<ActionIcon name="file" size={18} />}
                   title={d.title}
-                  href={api.downloadUrl(d.id)}
-                  linkProps={{ download: true }}
+                  {...rowNav}
                   meta={d.created_at}
                   actions={
                     <>
@@ -367,7 +392,8 @@ function Browser({ email, onSignOut }: { email: string; onSignOut: () => void })
                     </>
                   }
                 />
-              ))}
+                );
+              })}
             </List>
           </Card>
         )}
