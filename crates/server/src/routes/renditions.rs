@@ -31,6 +31,9 @@ use crate::routes::{AppState, docstore_err, require_perm};
 /// One rendition's metadata (no bytes), as the service returns it.
 #[derive(Serialize, utoipa::ToSchema)]
 pub struct RenditionInfo {
+    /// The rendition's stable id — the handle a derived rendition points at as its
+    /// `derived_from` parent.
+    pub id: Uuid,
     /// The gateway format id (`original`, `pdf`, `pdf/signed`, …).
     pub format: String,
     /// Optimistic-concurrency version (per `(document, format)`).
@@ -75,6 +78,7 @@ pub async fn list(
         rends
             .into_iter()
             .map(|r| RenditionInfo {
+                id: r.id,
                 format: r.format,
                 version: r.version,
                 byte_len: r.byte_len,
@@ -182,6 +186,7 @@ pub async fn put(
         .map_err(docstore_err)?
         .ok_or(AppError::NotFound)?;
     Ok(Json(RenditionInfo {
+        id: head.id,
         format: head.format,
         version: head.version,
         byte_len: head.byte_len,
