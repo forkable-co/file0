@@ -101,7 +101,7 @@ function AuthScreen({ onAuthed }: { onAuthed: (p: Principal, email: string) => v
   return (
     <div className="auth-wrap">
       <Card elevated className="auth-card">
-        <h1>file0</h1>
+        <h1>file0</h1> {/* i18n-ignore: brand wordmark */}
         <p className="muted">
           {mode === "login"
             ? t("Sign in to your document store.")
