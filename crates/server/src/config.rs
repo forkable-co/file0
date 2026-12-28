@@ -66,6 +66,36 @@ impl BlobConfig {
     }
 }
 
+/// id0 / Keycloak client configuration. Present only when the realm's JWKS is
+/// configured — either a URL to fetch at startup (`ID0_JWKS_URL`, e.g.
+/// `{keycloak}/realms/forkable/protocol/openid-connect/certs`) or the JSON inline
+/// (`ID0_JWKS_JSON`). The URL is preferred: no paste, and it tracks key material.
+/// Absent → password login only.
+pub struct Id0Config {
+    /// The JWKS as JSON, if configured inline.
+    pub jwks_json: Option<String>,
+    /// The JWKS URL to fetch at startup, if configured.
+    pub jwks_url: Option<String>,
+    /// The `iss` claim file0 requires.
+    pub issuer: String,
+    /// The `aud` claim file0 requires.
+    pub audience: String,
+}
+
+impl Id0Config {
+    /// Build from the environment, or `None` when neither JWKS source is set.
+    fn from_env() -> Option<Self> {
+        let jwks_json = std::env::var("ID0_JWKS_JSON").ok().filter(|s| !s.is_empty());
+        let jwks_url = std::env::var("ID0_JWKS_URL").ok().filter(|s| !s.is_empty());
+        (jwks_json.is_some() || jwks_url.is_some()).then(|| Id0Config {
+            jwks_json,
+            jwks_url,
+            issuer: std::env::var("ID0_ISSUER").unwrap_or_else(|_| "id0".to_string()),
+            audience: std::env::var("ID0_AUDIENCE").unwrap_or_else(|_| "0-suite".to_string()),
+        })
+    }
+}
+
 /// Server configuration.
 pub struct Config {
     /// Postgres connection string. MUST point at the NOSUPERUSER app role so RLS
@@ -82,6 +112,9 @@ pub struct Config {
     pub web_dist: String,
     /// Where document bytes live.
     pub blob: BlobConfig,
+    /// When set, file0 also accepts id0/Keycloak bearer tokens (and serves `/enter`),
+    /// so the gateway shell and other suite apps can reach it. `None` → password only.
+    pub id0: Option<Id0Config>,
 }
 
 impl Config {
@@ -99,6 +132,7 @@ impl Config {
                 .unwrap_or(false),
             web_dist: std::env::var("WEB_DIST").unwrap_or_else(|_| "web/dist".to_string()),
             blob: BlobConfig::from_env()?,
+            id0: Id0Config::from_env(),
         })
     }
 }

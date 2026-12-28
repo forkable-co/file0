@@ -28,6 +28,9 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 anyhow = "1"
 async-trait = "0.1"
+# id0/Keycloak token validation (RS256 against the realm JWKS) + fetching the JWKS.
+jsonwebtoken = "9"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 # tower-sessions 0.15 is the axum-0.8-compatible line; sessions persist in Postgres.
 tower-sessions = "0.15"
 tower-sessions-sqlx-store = { version = "0.16", features = ["postgres"] }

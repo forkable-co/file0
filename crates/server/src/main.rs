@@ -16,6 +16,7 @@ mod auth;
 mod authz;
 mod config;
 mod error;
+mod id0;
 mod routes;
 
 #[tokio::main]
@@ -111,8 +112,28 @@ async fn main() -> anyhow::Result<()> {
     };
     let docstore = DocStore::new(pool.clone(), blobs);
 
+    // Optional id0 client path: when the realm JWKS is configured, file0 also accepts
+    // id0/Keycloak bearer tokens and serves `/enter`, so the gateway shell and other
+    // suite apps can reach it. Default: off, password login only.
+    let id0 = match cfg.id0.as_ref() {
+        Some(c) => {
+            tracing::info!(
+                "id0 client enabled: accepting id0 bearer tokens (issuer {}, audience {})",
+                c.issuer,
+                c.audience
+            );
+            Some(Arc::new(id0::Verifier::from_config(c).await?))
+        }
+        None => {
+            tracing::info!(
+                "id0 client disabled (neither ID0_JWKS_URL nor ID0_JWKS_JSON set): password login only"
+            );
+            None
+        }
+    };
+
     let sessions = routes::session_layer(&pool, cfg.secure_cookies).await?;
-    let app = routes::router(pool, docstore, sessions, &cfg.web_dist);
+    let app = routes::router(pool, docstore, sessions, &cfg.web_dist, id0);
 
     let listener = tokio::net::TcpListener::bind(&cfg.bind_addr)
         .await
