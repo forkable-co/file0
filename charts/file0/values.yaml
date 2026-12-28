@@ -1,0 +1,84 @@
+# Default values for file0.
+
+image:
+  repository: ghcr.io/forkable-co/file0
+  # tag defaults to the chart's appVersion
+  tag: ""
+  pullPolicy: IfNotPresent
+
+replicaCount: 1
+
+service:
+  type: ClusterIP
+  port: 8100
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: file0.local
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 1Gi
+
+# --- Database -------------------------------------------------------------------
+# file0 MUST connect as a NOSUPERUSER role or Postgres RLS (tenant isolation) is
+# silently bypassed.
+postgresql:
+  enabled: true
+  image: postgres:18
+  superuserPassword: ""   # REQUIRED when enabled (no default — it's a secret)
+  database: file0
+  appUser: file0_app
+  appPassword: ""         # REQUIRED when enabled (no default — it's a secret)
+  storage:
+    size: 8Gi
+    storageClassName: ""
+
+externalDatabase:
+  # Used when postgresql.enabled is false. Point at a NOSUPERUSER role.
+  url: ""
+
+# --- Blob backend ---------------------------------------------------------------
+# Where rendition BYTES live (metadata is always Postgres under RLS). Default `pg`
+# keeps bytes in Postgres — turnkey and compatible with a read-only container
+# rootfs (the `fs` backend would need a writable volume). Use s3/webdav for scale.
+blob:
+  backend: pg
+
+# --- Shared identity (id0) ------------------------------------------------------
+# When part of a forkable suite behind id0, set `jwksUrl` to the realm's published
+# JWKS so file0 accepts suite tokens (shared sign-in + /enter). Leave empty for a
+# standalone file0 with its own password login. The umbrella chart wires this.
+id0:
+  jwksUrl: ""
+  jwks: ""
+  issuer: id0
+  audience: 0-suite
+
+# Extra env for the server.
+env:
+  MAX_CONNECTIONS: "10"
+
+podSecurityContext:
+  fsGroup: 10001
+securityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
