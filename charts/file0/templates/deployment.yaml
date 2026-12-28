@@ -1,0 +1,91 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "file0.fullname" . }}
+  labels:
+    {{- include "file0.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "file0.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "file0.selectorLabels" . | nindent 8 }}
+        app.kubernetes.io/component: server
+    spec:
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: file0
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 8100
+          env:
+            - name: BIND_ADDR
+              value: "0.0.0.0:8100"
+            - name: WEB_DIST
+              value: /app/web/dist
+            - name: BLOB_BACKEND
+              value: {{ .Values.blob.backend | quote }}
+            {{- range $k, $v := .Values.env }}
+            - name: {{ $k }}
+              value: {{ $v | quote }}
+            {{- end }}
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "file0.fullname" . }}
+                  key: DATABASE_URL
+            {{- if or .Values.id0.jwksUrl .Values.id0.jwks }}
+            # Accept suite identity tokens (shared sign-in + /enter), validated
+            # against the realm's JWKS. Unset → file0 runs its own password login.
+            {{- if .Values.id0.jwksUrl }}
+            - name: ID0_JWKS_URL
+              value: {{ .Values.id0.jwksUrl | quote }}
+            {{- else }}
+            - name: ID0_JWKS_JSON
+              value: {{ .Values.id0.jwks | quote }}
+            {{- end }}
+            - name: ID0_ISSUER
+              value: {{ .Values.id0.issuer | quote }}
+            - name: ID0_AUDIENCE
+              value: {{ .Values.id0.audience | quote }}
+            {{- end }}
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

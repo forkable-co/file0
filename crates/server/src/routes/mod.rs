@@ -17,6 +17,7 @@ use tower_sessions_sqlx_store::PostgresStore;
 pub mod documents;
 pub mod folders;
 pub mod members;
+pub mod renditions;
 
 const AUTHZ_CACHE_TTL: std::time::Duration = std::time::Duration::from_secs(5);
 
@@ -28,6 +29,9 @@ pub struct AppState {
     pub docstore: zero_docstore::DocStore,
     /// Short-lived per-tenant cache of built permission engines.
     pub authz: crate::authz::AuthzCache,
+    /// When set, file0 also accepts id0/Keycloak bearer tokens (validated against the
+    /// realm's JWKS) and serves `/enter`. `None` → password login only.
+    pub id0: Option<std::sync::Arc<crate::id0::Verifier>>,
 }
 
 /// Map a content-plane error onto the app error contract.
@@ -100,11 +104,13 @@ pub fn router(
     docstore: zero_docstore::DocStore,
     sessions: SessionManagerLayer<PostgresStore>,
     web_dist: &str,
+    id0: Option<std::sync::Arc<crate::id0::Verifier>>,
 ) -> Router {
     let state = AppState {
         pool,
         docstore,
         authz: crate::authz::AuthzCache::new(AUTHZ_CACHE_TTL),
+        id0,
     };
 
     // The built SPA under /app (once there is one); any /app path that is not a
@@ -128,6 +134,8 @@ pub fn router(
         .route("/v1/auth/login", post(crate::auth::login))
         .route("/v1/auth/logout", post(crate::auth::logout))
         .route("/v1/auth/me", get(crate::auth::me))
+        .route("/v1/suite", get(crate::id0::suite))
+        .route("/enter", get(crate::id0::enter))
         .route("/v1/folders", post(folders::create).get(folders::list))
         .route("/v1/folders/{id}", axum::routing::delete(folders::delete))
         .route(
@@ -163,7 +171,23 @@ pub fn router(
             "/v1/documents/{id}/versions/{version}/restore",
             post(documents::restore_version),
         )
+        // The cross-app content surface: named renditions with lineage. `{*format}`
+        // captures formats that contain `/` (e.g. `pdf/signed`).
+        .route(
+            "/v1/documents/{id}/renditions",
+            get(renditions::list),
+        )
+        .route(
+            "/v1/documents/{id}/renditions/{*format}",
+            get(renditions::read).put(renditions::put),
+        )
         .fallback(spa_fallback)
+        // Runs inside the session layer (so `Session` is available): when id0 is
+        // enabled, a valid id0 bearer token establishes the session.
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            crate::id0::bearer_auth,
+        ))
         .layer(sessions)
         .with_state(state)
 }

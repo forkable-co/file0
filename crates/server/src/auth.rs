@@ -21,7 +21,7 @@ use crate::routes::AppState;
 const K_UID: &str = "uid";
 const K_TID: &str = "tid";
 
-async fn set_session(session: &Session, user: CurrentUser) -> Result<(), AppError> {
+pub(crate) async fn set_session(session: &Session, user: CurrentUser) -> Result<(), AppError> {
     let err = || AppError::Internal(anyhow::anyhow!("session write failed"));
     session
         .insert(K_UID, user.user_id)

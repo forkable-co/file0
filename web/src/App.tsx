@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Backstage,
   Breadcrumb,
   Button,
   Card,
@@ -12,12 +13,28 @@ import {
   SuiteHeader,
   TextField,
 } from "@forkable-co/ui";
+
+// file0's brand accent (matches the suite app-switcher tile).
+const ACCENT = "#7c3aed";
 import { ActionIcon } from "@forkable-co/ui/icons";
 import { api, ApiError, type Document, type Folder, type Kind, type Principal } from "./api";
 import { ShareDialog } from "./ShareDialog";
 import { t, LocalePicker } from "./i18n";
 
 const APPS = [{ key: "file0", name: "file0", href: "/app/" }];
+
+// When file0 runs inside the suite shell (the gateway renders it in an iframe), the
+// shell already provides the suite header + app switcher; rendering our own would
+// stack a second header. Detect embedding and suppress ours. Standalone file0
+// (its own password login, no shell) still shows its header.
+const EMBEDDED = (() => {
+  try {
+    return window.self !== window.top;
+  } catch {
+    // Cross-origin access to window.top throws — that only happens when embedded.
+    return true;
+  }
+})();
 
 function message(e: unknown): string {
   if (e instanceof ApiError) {
@@ -248,14 +265,21 @@ function Browser({ email, onSignOut }: { email: string; onSignOut: () => void })
 
   return (
     <div className="shell">
-      <SuiteHeader
+      {!EMBEDDED && (
+        <SuiteHeader
+          product="file0"
+          apps={APPS}
+          current="file0"
+          user={{ name: email || t("Account") }}
+          onSignOut={onSignOut}
+        />
+      )}
+      <Backstage
         product="file0"
-        apps={APPS}
-        current="file0"
-        user={{ name: email || t("Account") }}
-        onSignOut={onSignOut}
-      />
-      <main className="main">
+        accent={ACCENT}
+        sections={[{ key: "files", label: t("Files") }]}
+        active="files"
+      >
         <div className="toolbar">
           <Button variant="primary" onClick={() => setNewFolderOpen(true)}>
             {t("New folder")}
@@ -347,7 +371,7 @@ function Browser({ email, onSignOut }: { email: string; onSignOut: () => void })
             </List>
           </Card>
         )}
-      </main>
+      </Backstage>
 
       <Dialog
         open={newFolderOpen}

@@ -1,0 +1,17 @@
+apiVersion: v2
+name: file0
+description: Multi-tenant, self-hostable document store — the suite's shared file layer (folders, documents, renditions, version history, per-document sharing) on the content plane. Part of the 0-suite.
+type: application
+version: 0.0.0
+appVersion: "0.0.0"
+home: https://github.com/forkable-co/file0
+sources:
+  - https://github.com/forkable-co/file0
+keywords:
+  - documents
+  - files
+  - content-plane
+  - multi-tenant
+  - self-hosted
+maintainers:
+  - name: forkable-co
