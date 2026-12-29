@@ -16,6 +16,12 @@ import {
 
 // file0's brand accent (matches the suite app-switcher tile).
 const ACCENT = "#7c3aed";
+
+// Time-of-day greeting for the library view (matches word0/grid0/pdf0).
+function greeting(): string {
+  const h = new Date().getHours();
+  return h < 12 ? t("Good morning") : h < 18 ? t("Good afternoon") : t("Good evening");
+}
 import { ActionIcon } from "@forkable-co/ui/icons";
 import { api, ApiError, type Document, type Folder, type Kind, type Principal } from "./api";
 import { ShareDialog } from "./ShareDialog";
@@ -308,6 +314,7 @@ function Browser({ email, onSignOut }: { email: string; onSignOut: () => void })
       <Backstage
         product="file0"
         accent={ACCENT}
+        greeting={greeting()}
         sections={[{ key: "files", label: t("Files") }]}
         active="files"
       >
