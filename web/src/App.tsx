@@ -48,12 +48,23 @@ const SHELL_ORIGIN = (() => {
   }
 })();
 
-// A PDF opens in the suite's PDF app (pdf0), not the browser, when file0 runs inside
-// the shell. We ask the shell to switch the active app and deep-link to this
-// document; standalone file0 (no shell) keeps the plain download.
-const isPdf = (d: Document) => /\.pdf$/i.test(d.title);
-function openInPdf0(id: string) {
-  window.parent.postMessage({ type: "suite:open", app: "pdf0", open: id }, SHELL_ORIGIN);
+// Inside the shell, a document opens in the suite app that handles its format —
+// pdf0 for PDFs, word0 for word-processing files, grid0 for spreadsheets — instead of
+// downloading to the browser. We map the file's extension to an app key, then ask the
+// shell to switch to it and deep-link to this document. Standalone file0 (no shell),
+// or any format no app claims, keeps the plain download.
+const APP_BY_EXT: Record<string, string> = {
+  pdf: "pdf0",
+  doc: "word0", docx: "word0", rtf: "word0", odt: "word0", txt: "word0", md: "word0",
+  xls: "grid0", xlsx: "grid0", csv: "grid0", tsv: "grid0", ods: "grid0",
+};
+// The suite app that opens this document, or null if none (→ download).
+function appForDoc(d: Document): string | null {
+  const ext = d.title.split(".").pop()?.toLowerCase() ?? "";
+  return APP_BY_EXT[ext] ?? null;
+}
+function openInSuiteApp(app: string, id: string) {
+  window.parent.postMessage({ type: "suite:open", app, open: id }, SHELL_ORIGIN);
 }
 
 function message(e: unknown): string {
@@ -365,10 +376,11 @@ function Browser({ email, onSignOut }: { email: string; onSignOut: () => void })
                 />
               ))}
               {docs.map((d) => {
-                // In the shell, a PDF opens in pdf0; otherwise download in place.
-                const openInApp = EMBEDDED && isPdf(d);
-                const rowNav = openInApp
-                  ? { onActivate: () => openInPdf0(d.id) }
+                // In the shell, open in the suite app for this format; otherwise
+                // (standalone, or a format no app claims) download in place.
+                const app = EMBEDDED ? appForDoc(d) : null;
+                const rowNav = app
+                  ? { onActivate: () => openInSuiteApp(app, d.id) }
                   : { href: api.downloadUrl(d.id), linkProps: { download: true } };
                 return (
                 <ListRow
