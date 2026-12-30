@@ -16,6 +16,7 @@ use tower_sessions_sqlx_store::PostgresStore;
 
 pub mod documents;
 pub mod folders;
+pub mod locks;
 pub mod members;
 pub mod renditions;
 
@@ -180,6 +181,10 @@ pub fn router(
         .route(
             "/v1/documents/{id}/renditions/{*format}",
             get(renditions::read).put(renditions::put),
+        )
+        .route(
+            "/v1/documents/{id}/locks/{*format}",
+            post(locks::acquire).delete(locks::release),
         )
         .fallback(spa_fallback)
         // Runs inside the session layer (so `Session` is available): when id0 is

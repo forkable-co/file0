@@ -133,6 +133,9 @@ pub async fn put(
 ) -> Result<Json<RenditionInfo>> {
     let user = require_user(&session).await?;
     require_perm(&st, &user, authz::DOCUMENT, id, authz::EDIT).await?;
+    // Don't overwrite a rendition another editor holds a live lock on (an unlocked
+    // or self-held rendition is unaffected — see `routes::locks`).
+    crate::routes::locks::ensure_writable(&st, user.tenant_id, id, &format, user.user_id).await?;
     if body.is_empty() {
         return Err(AppError::BadRequest("empty body"));
     }

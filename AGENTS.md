@@ -85,6 +85,11 @@ a per-deployment choice (e.g. care0 may share the pool, or keep its sovereign re
 *metadata* is Postgres under Row-Level Security (the security boundary); document *bytes* go
 through zero-docstore's blob seam, which defaults to the local **filesystem** (OpenDAL `fs`)
 for turnkey self-host, with object storage (S3/MinIO) or Postgres selectable by config.
+A client editing a rendition live holds an advisory **edit lock** on it
+(`POST`/`DELETE /v1/documents/{id}/locks/{format}`): an auto-expiring lease, scoped per
+`(document, format)`, that refuses a rendition `PUT` from another editor (409) so a live
+session is not clobbered. It is the primitive the suite's "deeper edit-in-place" builds on;
+unlocked renditions and one-shot producers (e.g. `doc.render`) are unaffected.
 
 **Stack.** Rust backend (`crates/server`: Axum + SQLx + utoipa OpenAPI; `zero-tenant`,
 `zero-auth`, `zero-authz`, `zero-docstore` from 0-libs). React + Vite + TypeScript SPA in
