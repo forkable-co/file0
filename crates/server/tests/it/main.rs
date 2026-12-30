@@ -166,3 +166,142 @@ async fn grant_count(
     tx.commit().await?;
     Ok(n)
 }
+
+// The edit lease-lock (migration 0003) is single-editor per (document, format): a
+// second user is refused while the lease is live, a different format is independent,
+// an expired lease can be taken over, and a lock never leaks across tenants. These
+// statements mirror `routes::locks`; the crate is a binary, so they are restated
+// here to prove the table + the ON CONFLICT predicate against real RLS.
+#[tokio::test]
+#[ignore = "needs Postgres as the NOSUPERUSER file0_app role; run with --test-threads=1"]
+async fn edit_locks_are_single_editor_and_expire() -> TestResult {
+    let pool = match setup().await? {
+        Some(p) => p,
+        None => return Ok(()),
+    };
+    let store = DocStore::with_pg_blobs(pool.clone());
+    let a = new_tenant(&pool, "lock-a").await?;
+    let b = new_tenant(&pool, "lock-b").await?;
+    let u1 = new_user(&pool, "u1").await?;
+    let u2 = new_user(&pool, "u2").await?;
+    let doc = store.create_document(a, "contract").await?;
+
+    assert!(acquire(&pool, a, doc, "pdf", u1).await?, "u1 acquires pdf");
+    assert!(
+        !acquire(&pool, a, doc, "pdf", u2).await?,
+        "u2 is refused while u1 holds a live lease"
+    );
+    assert!(
+        acquire(&pool, a, doc, "pdf", u1).await?,
+        "u1 refreshes its own lease"
+    );
+    assert!(
+        acquire(&pool, a, doc, "original", u2).await?,
+        "a different format is an independent lock"
+    );
+
+    expire(&pool, a, doc, "pdf").await?;
+    assert!(
+        acquire(&pool, a, doc, "pdf", u2).await?,
+        "u2 takes over an expired lease"
+    );
+
+    assert_eq!(lock_count(&pool, b).await?, 0, "B sees no lock of A");
+    assert_eq!(lock_count(&pool, a).await?, 2, "A holds pdf + original");
+
+    release(&pool, a, doc, "pdf", u1).await?;
+    assert_eq!(
+        lock_count(&pool, a).await?,
+        2,
+        "releasing a lock you do not hold is a no-op"
+    );
+    release(&pool, a, doc, "pdf", u2).await?;
+    assert_eq!(lock_count(&pool, a).await?, 1, "u2 released pdf");
+    Ok(())
+}
+
+async fn new_user(
+    pool: &PgPool,
+    label: &str,
+) -> std::result::Result<Uuid, Box<dyn std::error::Error>> {
+    let id = sqlx::query_scalar(
+        "insert into users (email, display_name) values ($1, $2) returning id",
+    )
+    .bind(format!("{label}-{}@lock.test", Uuid::new_v4()))
+    .bind(label)
+    .fetch_one(pool)
+    .await?;
+    Ok(id)
+}
+
+// Acquire/refresh, mirroring `routes::locks::acquire`: true if the caller holds the
+// lock afterwards, false if another user holds a live lease.
+async fn acquire(
+    pool: &PgPool,
+    tenant: Uuid,
+    doc: Uuid,
+    format: &str,
+    holder: Uuid,
+) -> std::result::Result<bool, Box<dyn std::error::Error>> {
+    let mut tx = begin_tenant(pool, tenant).await?;
+    let token: Option<Uuid> = sqlx::query_scalar(
+        "insert into document_locks (tenant_id, document_id, format, holder_id, expires_at)
+         values ($1, $2, $3, $4, now() + make_interval(secs => 60))
+         on conflict (tenant_id, document_id, format) do update
+            set holder_id = excluded.holder_id,
+                token = gen_random_uuid(),
+                acquired_at = now(),
+                expires_at = excluded.expires_at
+            where document_locks.holder_id = excluded.holder_id
+               or document_locks.expires_at <= now()
+         returning token",
+    )
+    .bind(tenant)
+    .bind(doc)
+    .bind(format)
+    .bind(holder)
+    .fetch_optional(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(token.is_some())
+}
+
+async fn expire(pool: &PgPool, tenant: Uuid, doc: Uuid, format: &str) -> TestResult {
+    let mut tx = begin_tenant(pool, tenant).await?;
+    sqlx::query(
+        "update document_locks set expires_at = now() - make_interval(secs => 1)
+         where document_id = $1 and format = $2",
+    )
+    .bind(doc)
+    .bind(format)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(())
+}
+
+async fn release(pool: &PgPool, tenant: Uuid, doc: Uuid, format: &str, holder: Uuid) -> TestResult {
+    let mut tx = begin_tenant(pool, tenant).await?;
+    sqlx::query(
+        "delete from document_locks where document_id = $1 and format = $2 and holder_id = $3",
+    )
+    .bind(doc)
+    .bind(format)
+    .bind(holder)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(())
+}
+
+async fn lock_count(
+    pool: &PgPool,
+    tenant: Uuid,
+) -> std::result::Result<i64, Box<dyn std::error::Error>> {
+    let mut tx = begin_tenant(pool, tenant).await?;
+    let n: i64 = sqlx::query_scalar("select count(*) from document_locks")
+        .fetch_one(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(n)
+}
