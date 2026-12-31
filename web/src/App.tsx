@@ -332,7 +332,8 @@ function Browser({ email, onSignOut }: { email: string; onSignOut: () => void })
             }}
           />
           <span className="spacer" />
-          <LocalePicker />
+          {/* Standalone only: the suite shell owns the account chrome + language setting. */}
+          {!EMBEDDED && <LocalePicker />}
         </div>
 
         <Breadcrumb
