@@ -38,9 +38,9 @@ tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 utoipa = { version = "5", features = ["uuid"] }
 tower-http = { version = "0.6", features = ["fs"] }
-# OpenDAL backs the blob seam. Filesystem is the turnkey default; S3 and WebDAV
-# are available for scale (selected at runtime by BLOB_BACKEND).
-opendal = { version = "0.60", default-features = false, features = ["executors-tokio", "services-fs", "services-s3", "services-webdav"] }
+# OpenDAL backs the blob seam. Filesystem is the turnkey default; S3, GCS, Azure
+# Blob and WebDAV are available for scale (selected at runtime by BLOB_BACKEND).
+opendal = { version = "0.60", default-features = false, features = ["executors-tokio", "services-fs", "services-s3", "services-gcs", "services-azblob", "services-webdav"] }
 
 [workspace.lints.clippy]
 # Shipped code must not panic (0-contrib / rust.md §1).

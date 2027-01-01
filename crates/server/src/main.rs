@@ -71,6 +71,7 @@ async fn main() -> anyhow::Result<()> {
             access_key_id,
             secret_access_key,
             root,
+            virtual_host_style,
         } => {
             let mut b = opendal::services::S3::default().bucket(bucket);
             if let Some(r) = region {
@@ -85,8 +86,66 @@ async fn main() -> anyhow::Result<()> {
             if let Some(p) = root {
                 b = b.root(p);
             }
+            if *virtual_host_style {
+                b = b.enable_virtual_host_style();
+            }
             let op = opendal::Operator::new(b).context("building the S3 blob store")?;
+            check_blob_reachable(&op, &format!("S3 bucket {bucket}")).await?;
             tracing::info!("blob storage: S3 bucket {bucket}");
+            Arc::new(OpenDalBlobStore::new(op))
+        }
+        config::BlobConfig::Gcs {
+            bucket,
+            root,
+            endpoint,
+            credential,
+            credential_path,
+        } => {
+            let mut b = opendal::services::Gcs::default().bucket(bucket);
+            if let Some(p) = root {
+                b = b.root(p);
+            }
+            if let Some(e) = endpoint {
+                b = b.endpoint(e);
+            }
+            if let Some(c) = credential {
+                b = b.credential(c);
+            }
+            if let Some(p) = credential_path {
+                b = b.credential_path(p);
+            }
+            let op = opendal::Operator::new(b).context("building the GCS blob store")?;
+            check_blob_reachable(&op, &format!("GCS bucket {bucket}")).await?;
+            tracing::info!("blob storage: GCS bucket {bucket}");
+            Arc::new(OpenDalBlobStore::new(op))
+        }
+        config::BlobConfig::Azblob {
+            container,
+            root,
+            endpoint,
+            account_name,
+            account_key,
+            sas_token,
+        } => {
+            let mut b = opendal::services::Azblob::default().container(container);
+            if let Some(p) = root {
+                b = b.root(p);
+            }
+            if let Some(e) = endpoint {
+                b = b.endpoint(e);
+            }
+            if let Some(n) = account_name {
+                b = b.account_name(n);
+            }
+            if let Some(k) = account_key {
+                b = b.account_key(k);
+            }
+            if let Some(t) = sas_token {
+                b = b.sas_token(t);
+            }
+            let op = opendal::Operator::new(b).context("building the Azure Blob store")?;
+            check_blob_reachable(&op, &format!("Azure Blob container {container}")).await?;
+            tracing::info!("blob storage: Azure Blob container {container}");
             Arc::new(OpenDalBlobStore::new(op))
         }
         config::BlobConfig::WebDav {
@@ -106,6 +165,7 @@ async fn main() -> anyhow::Result<()> {
                 b = b.root(p);
             }
             let op = opendal::Operator::new(b).context("building the WebDAV blob store")?;
+            check_blob_reachable(&op, &format!("WebDAV at {endpoint}")).await?;
             tracing::info!("blob storage: WebDAV at {endpoint}");
             Arc::new(OpenDalBlobStore::new(op))
         }
@@ -141,4 +201,18 @@ async fn main() -> anyhow::Result<()> {
     tracing::info!("file0-server listening on http://{}", cfg.bind_addr);
     axum::serve(listener, app).await.context("server error")?;
     Ok(())
+}
+
+/// Fail fast on a misconfigured blob backend (honest state, `core.md` §6): probe
+/// the store at boot so a wrong bucket/container, bad endpoint or missing
+/// credentials surfaces as a clear startup error, not a 500 on the user's first
+/// upload. `Operator::check` performs a cheap existence probe against the root.
+async fn check_blob_reachable(op: &opendal::Operator, what: &str) -> anyhow::Result<()> {
+    op.check().await.with_context(|| {
+        format!(
+            "blob backend unreachable: {what}. Check the bucket/container exists, the \
+             endpoint/region are correct, and credentials (or the ambient instance/\
+             workload-identity role) grant access."
+        )
+    })
 }

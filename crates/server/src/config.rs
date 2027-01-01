@@ -9,8 +9,10 @@ pub enum BlobConfig {
     /// Bytes in Postgres (`blobs` table). Fine for demos and tiny deployments; not
     /// for a real file store (it bloats the database and its backups).
     Postgres,
-    /// S3-compatible object storage via OpenDAL, for scale. Credentials left unset
-    /// fall back to OpenDAL's environment / instance-role chain. `BLOB_S3_*` vars.
+    /// S3-compatible object storage via OpenDAL, for scale — AWS and every
+    /// S3-compatible service (DigitalOcean Spaces, Cloudflare R2, MinIO, Backblaze
+    /// B2, on-prem). Credentials left unset fall back to OpenDAL's environment /
+    /// instance-role chain (so AWS IRSA works with no static key). `BLOB_S3_*` vars.
     S3 {
         bucket: String,
         region: Option<String>,
@@ -18,6 +20,35 @@ pub enum BlobConfig {
         access_key_id: Option<String>,
         secret_access_key: Option<String>,
         root: Option<String>,
+        /// Use virtual-hosted-style addressing (`bucket.host`) instead of the
+        /// default path-style (`host/bucket`). Default path-style keeps MinIO and
+        /// most on-prem S3 working out of the box; set true for services that only
+        /// accept virtual-host style. `BLOB_S3_VIRTUAL_HOST_STYLE`.
+        virtual_host_style: bool,
+    },
+    /// Google Cloud Storage via OpenDAL. Credentials left unset fall back to
+    /// OpenDAL's config load / VM metadata, so **GCP Workload Identity** works with
+    /// no static key; otherwise give the service-account JSON inline
+    /// (`BLOB_GCS_CREDENTIAL`) or a path to it (`BLOB_GCS_CREDENTIAL_PATH`).
+    /// `BLOB_GCS_*` vars.
+    Gcs {
+        bucket: String,
+        root: Option<String>,
+        endpoint: Option<String>,
+        credential: Option<String>,
+        credential_path: Option<String>,
+    },
+    /// Azure Blob Storage via OpenDAL. Credentials left unset fall back to OpenDAL's
+    /// config load, so **Azure Managed / Workload Identity** works with no static
+    /// key; otherwise give an account key (`BLOB_AZBLOB_ACCOUNT_KEY`) or a SAS token
+    /// (`BLOB_AZBLOB_SAS_TOKEN`). `BLOB_AZBLOB_*` vars.
+    Azblob {
+        container: String,
+        root: Option<String>,
+        endpoint: Option<String>,
+        account_name: Option<String>,
+        account_key: Option<String>,
+        sas_token: Option<String>,
     },
     /// A WebDAV server via OpenDAL. `BLOB_WEBDAV_*` vars.
     WebDav {
@@ -29,13 +60,16 @@ pub enum BlobConfig {
 }
 
 impl BlobConfig {
-    /// `BLOB_BACKEND`: `fs` (default) · `pg` · `s3` · `webdav`.
+    /// `BLOB_BACKEND`: `fs` (default) · `pg` · `s3` · `gcs` · `azblob` · `webdav`.
     ///
     /// NOTE: suite apps sharing one content plane must point at the same backend,
     /// or a rendition written by one is unreadable by another.
     fn from_env() -> anyhow::Result<Self> {
         fn opt(k: &str) -> Option<String> {
             std::env::var(k).ok().filter(|s| !s.is_empty())
+        }
+        fn flag(k: &str) -> bool {
+            opt(k).is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true"))
         }
         Ok(match opt("BLOB_BACKEND").as_deref() {
             Some("pg") | Some("postgres") => BlobConfig::Postgres,
@@ -50,6 +84,25 @@ impl BlobConfig {
                 access_key_id: opt("BLOB_S3_ACCESS_KEY_ID"),
                 secret_access_key: opt("BLOB_S3_SECRET_ACCESS_KEY"),
                 root: opt("BLOB_S3_ROOT"),
+                virtual_host_style: flag("BLOB_S3_VIRTUAL_HOST_STYLE"),
+            },
+            Some("gcs") => BlobConfig::Gcs {
+                bucket: opt("BLOB_GCS_BUCKET")
+                    .ok_or_else(|| anyhow::anyhow!("BLOB_BACKEND=gcs requires BLOB_GCS_BUCKET"))?,
+                root: opt("BLOB_GCS_ROOT"),
+                endpoint: opt("BLOB_GCS_ENDPOINT"),
+                credential: opt("BLOB_GCS_CREDENTIAL"),
+                credential_path: opt("BLOB_GCS_CREDENTIAL_PATH"),
+            },
+            Some("azblob") => BlobConfig::Azblob {
+                container: opt("BLOB_AZBLOB_CONTAINER").ok_or_else(|| {
+                    anyhow::anyhow!("BLOB_BACKEND=azblob requires BLOB_AZBLOB_CONTAINER")
+                })?,
+                root: opt("BLOB_AZBLOB_ROOT"),
+                endpoint: opt("BLOB_AZBLOB_ENDPOINT"),
+                account_name: opt("BLOB_AZBLOB_ACCOUNT_NAME"),
+                account_key: opt("BLOB_AZBLOB_ACCOUNT_KEY"),
+                sas_token: opt("BLOB_AZBLOB_SAS_TOKEN"),
             },
             Some("webdav") => BlobConfig::WebDav {
                 endpoint: opt("BLOB_WEBDAV_ENDPOINT").ok_or_else(|| {
@@ -60,7 +113,9 @@ impl BlobConfig {
                 root: opt("BLOB_WEBDAV_ROOT"),
             },
             Some(other) => {
-                anyhow::bail!("unknown BLOB_BACKEND {other:?} (expected fs|pg|s3|webdav)")
+                anyhow::bail!(
+                    "unknown BLOB_BACKEND {other:?} (expected fs|pg|s3|gcs|azblob|webdav)"
+                )
             }
         })
     }
