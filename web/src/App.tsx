@@ -60,6 +60,14 @@ const APP_BY_EXT: Record<string, string> = {
   doc: "word0", docx: "word0", rtf: "word0", odt: "word0", txt: "word0", md: "word0",
   xls: "grid0", xlsx: "grid0", csv: "grid0", tsv: "grid0", ods: "grid0",
 };
+// Render a server (UTC) timestamp in the viewer's own locale and timezone, rather
+// than showing the raw stored value. Falls back to the raw string if unparseable.
+function formatWhen(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+}
+
 // The suite app that opens this document, or null if none (→ download).
 function appForDoc(d: Document): string | null {
   const ext = d.title.split(".").pop()?.toLowerCase() ?? "";
@@ -392,7 +400,7 @@ function Browser({ email, onSignOut }: { email: string; onSignOut: () => void })
                   leading={<ActionIcon name="file" size={18} />}
                   title={d.title}
                   {...rowNav}
-                  meta={d.created_at}
+                  meta={formatWhen(d.created_at)}
                   actions={
                     <>
                       <IconButton
