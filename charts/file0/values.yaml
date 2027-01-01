@@ -67,9 +67,74 @@ externalDatabase:
 # --- Blob backend ---------------------------------------------------------------
 # Where rendition BYTES live (metadata is always Postgres under RLS). Default `pg`
 # keeps bytes in Postgres — turnkey and compatible with a read-only container
-# rootfs (the `fs` backend would need a writable volume). Use s3/webdav for scale.
+# rootfs (the `fs` backend would need a writable volume). Use an object store
+# (s3/gcs/azblob) or webdav for scale and durability.
+#
+# CREDENTIALS are never put in a plaintext env var. For each object backend you
+# can either:
+#   (a) rely on an AMBIENT cloud role — AWS IRSA, GCP Workload Identity, Azure
+#       Managed/Workload Identity — and set no keys at all (recommended); or
+#   (b) set the static keys below, which are rendered into THIS chart's Secret and
+#       injected via secretKeyRef; or
+#   (c) point `existingSecret` at a Secret you manage (sealed-secrets /
+#       external-secrets / a cloud secret manager), with keys named as shown.
 blob:
+  # pg | fs | s3 | gcs | azblob | webdav
   backend: pg
+
+  fs:
+    root: /data/blobs   # needs a writable volume; not compatible with readOnlyRootFilesystem
+
+  # S3 and every S3-compatible service (DigitalOcean Spaces, Cloudflare R2, MinIO,
+  # Backblaze B2, on-prem). For non-AWS, set `endpoint` (+ `region` where required).
+  s3:
+    bucket: ""
+    region: ""
+    endpoint: ""          # e.g. https://nyc3.digitaloceanspaces.com, http://minio:9000
+    root: ""              # optional key prefix
+    virtualHostStyle: false  # keep false (path-style) for MinIO/on-prem; true where required
+    # (b) static keys → chart Secret:
+    accessKeyId: ""
+    secretAccessKey: ""
+    # (c) bring your own Secret (keys default to the env-var names):
+    existingSecret: ""
+    accessKeyIdKey: BLOB_S3_ACCESS_KEY_ID
+    secretAccessKeyKey: BLOB_S3_SECRET_ACCESS_KEY
+
+  # Google Cloud Storage.
+  gcs:
+    bucket: ""
+    root: ""
+    endpoint: ""
+    # (b) service-account JSON (raw or base64) → chart Secret:
+    credential: ""
+    # (c) bring your own Secret:
+    existingSecret: ""
+    credentialKey: BLOB_GCS_CREDENTIAL
+
+  # Azure Blob Storage.
+  azblob:
+    container: ""
+    root: ""
+    endpoint: ""
+    accountName: ""
+    # (b) static secret (one of accountKey / sasToken) → chart Secret:
+    accountKey: ""
+    sasToken: ""
+    # (c) bring your own Secret:
+    existingSecret: ""
+    accountKeyKey: BLOB_AZBLOB_ACCOUNT_KEY
+    sasTokenKey: BLOB_AZBLOB_SAS_TOKEN
+
+  webdav:
+    endpoint: ""
+    username: ""
+    root: ""
+    # (b) static password → chart Secret:
+    password: ""
+    # (c) bring your own Secret:
+    existingSecret: ""
+    passwordKey: BLOB_WEBDAV_PASSWORD
 
 # --- Shared identity (id0) ------------------------------------------------------
 # When part of a forkable suite behind id0, set `jwksUrl` to the realm's published

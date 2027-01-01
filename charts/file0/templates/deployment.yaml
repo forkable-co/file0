@@ -64,6 +64,120 @@ spec:
             {{- end }}
             - name: BLOB_BACKEND
               value: {{ .Values.blob.backend | quote }}
+            {{- $full := include "file0.fullname" . }}
+            {{- if eq .Values.blob.backend "fs" }}
+            - name: BLOB_FS_ROOT
+              value: {{ .Values.blob.fs.root | quote }}
+            {{- else if eq .Values.blob.backend "s3" }}
+            {{- $s3 := .Values.blob.s3 }}
+            - name: BLOB_S3_BUCKET
+              value: {{ required "blob.s3.bucket is required when blob.backend=s3" $s3.bucket | quote }}
+            {{- with $s3.region }}
+            - name: BLOB_S3_REGION
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with $s3.endpoint }}
+            - name: BLOB_S3_ENDPOINT
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with $s3.root }}
+            - name: BLOB_S3_ROOT
+              value: {{ . | quote }}
+            {{- end }}
+            {{- if $s3.virtualHostStyle }}
+            - name: BLOB_S3_VIRTUAL_HOST_STYLE
+              value: "true"
+            {{- end }}
+            {{- if or $s3.existingSecret $s3.accessKeyId }}
+            - name: BLOB_S3_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $s3.existingSecret | default $full }}
+                  key: {{ $s3.accessKeyIdKey }}
+            - name: BLOB_S3_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $s3.existingSecret | default $full }}
+                  key: {{ $s3.secretAccessKeyKey }}
+            {{- end }}
+            {{- else if eq .Values.blob.backend "gcs" }}
+            {{- $gcs := .Values.blob.gcs }}
+            - name: BLOB_GCS_BUCKET
+              value: {{ required "blob.gcs.bucket is required when blob.backend=gcs" $gcs.bucket | quote }}
+            {{- with $gcs.root }}
+            - name: BLOB_GCS_ROOT
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with $gcs.endpoint }}
+            - name: BLOB_GCS_ENDPOINT
+              value: {{ . | quote }}
+            {{- end }}
+            {{- if or $gcs.existingSecret $gcs.credential }}
+            - name: BLOB_GCS_CREDENTIAL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $gcs.existingSecret | default $full }}
+                  key: {{ $gcs.credentialKey }}
+            {{- end }}
+            {{- else if eq .Values.blob.backend "azblob" }}
+            {{- $az := .Values.blob.azblob }}
+            - name: BLOB_AZBLOB_CONTAINER
+              value: {{ required "blob.azblob.container is required when blob.backend=azblob" $az.container | quote }}
+            {{- with $az.root }}
+            - name: BLOB_AZBLOB_ROOT
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with $az.endpoint }}
+            - name: BLOB_AZBLOB_ENDPOINT
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with $az.accountName }}
+            - name: BLOB_AZBLOB_ACCOUNT_NAME
+              value: {{ . | quote }}
+            {{- end }}
+            {{- /* Azure takes ONE of account key / SAS token. With an existingSecret we
+                   emit both refs as optional, so whichever key the Secret holds is
+                   injected and the other is simply absent. */}}
+            {{- if or $az.existingSecret $az.accountKey }}
+            - name: BLOB_AZBLOB_ACCOUNT_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $az.existingSecret | default $full }}
+                  key: {{ $az.accountKeyKey }}
+                  {{- if $az.existingSecret }}
+                  optional: true
+                  {{- end }}
+            {{- end }}
+            {{- if or $az.existingSecret $az.sasToken }}
+            - name: BLOB_AZBLOB_SAS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $az.existingSecret | default $full }}
+                  key: {{ $az.sasTokenKey }}
+                  {{- if $az.existingSecret }}
+                  optional: true
+                  {{- end }}
+            {{- end }}
+            {{- else if eq .Values.blob.backend "webdav" }}
+            {{- $wd := .Values.blob.webdav }}
+            - name: BLOB_WEBDAV_ENDPOINT
+              value: {{ required "blob.webdav.endpoint is required when blob.backend=webdav" $wd.endpoint | quote }}
+            {{- with $wd.username }}
+            - name: BLOB_WEBDAV_USERNAME
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with $wd.root }}
+            - name: BLOB_WEBDAV_ROOT
+              value: {{ . | quote }}
+            {{- end }}
+            {{- if or $wd.existingSecret $wd.password }}
+            - name: BLOB_WEBDAV_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $wd.existingSecret | default $full }}
+                  key: {{ $wd.passwordKey }}
+            {{- end }}
+            {{- end }}
             {{- range $k, $v := .Values.env }}
             - name: {{ $k }}
               value: {{ $v | quote }}
